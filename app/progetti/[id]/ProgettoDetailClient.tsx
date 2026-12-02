@@ -743,11 +743,10 @@ export function ProgettoDetailClient({
 
   // ── Helpers: cancellazione ──────────────────────────────────
   const isDeletable = (c: CorsoConOre) =>
-    (oreErogatePerCorso[c.id] ?? 0) === 0 && !c.lettera_incarico_firmata && !c.corso_completato
+    (oreErogatePerCorso[c.id] ?? 0) === 0 && !c.corso_completato
 
   const nonDeletableReason = (c: CorsoConOre): string | null => {
     if ((oreErogatePerCorso[c.id] ?? 0) > 0) return 'Ha sessioni già erogate'
-    if (c.lettera_incarico_firmata) return 'Ha lettera di incarico firmata'
     if (c.corso_completato) return 'Il corso è completato'
     return null
   }
