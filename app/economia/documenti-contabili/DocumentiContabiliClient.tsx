@@ -1,5 +1,6 @@
 'use client'
 import { useState, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 import type { NotuleAdminItem, FatturaAtteseItem, RiepilogoItem } from './page'
 import { REGIME_LABELS, REGIME_BADGE } from '@/lib/economia-utils'
 import type { RegimeFiscale } from '@/lib/economia-utils'
@@ -7,6 +8,7 @@ import type { RegimeFiscale } from '@/lib/economia-utils'
 interface Props {
   notule: NotuleAdminItem[]
   fattureAttese: FatturaAtteseItem[]
+  isSuperAdmin?: boolean
 }
 
 type Tab = 'notule' | 'fatture' | 'riepilogo'
@@ -86,7 +88,31 @@ async function exportRiepilogo(rows: RiepilogoItem[]) {
   XLSX.writeFile(wb, 'Riepilogo_formatori.xlsx')
 }
 
-export function DocumentiContabiliClient({ notule, fattureAttese: initialFattureAttese }: Props) {
+export function DocumentiContabiliClient({ notule, fattureAttese: initialFattureAttese, isSuperAdmin = false }: Props) {
+  const router = useRouter()
+  const [rigenerandoId, setRigenerandoId] = useState<string | null>(null)
+
+  const handleRigenera = async (n: NotuleAdminItem) => {
+    const avviso = n.stato === 'inviata'
+      ? '\n\nLa notula è già stata inviata ad amministrazione: i link di accettazione/rifiuto già inviati smetteranno di funzionare e la nuova notula andrà reinviata.'
+      : n.stato === 'accettata'
+        ? '\n\nATTENZIONE: la notula è già stata accettata.'
+        : ''
+    if (!window.confirm(`Rigenerare la notula n. ${n.numero} di ${n.formatore_nome} con i dati attuali del profilo (IBAN, banca, anagrafica)?\n\nLa versione attuale verrà eliminata e sostituita da una nuova bozza con lo stesso numero.${avviso}`)) return
+    setRigenerandoId(n.id)
+    try {
+      const res = await fetch(`/api/notule/${n.id}/rigenera`, { method: 'POST' })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        window.alert(json.error || 'Errore durante la rigenerazione')
+        return
+      }
+      router.refresh()
+    } finally {
+      setRigenerandoId(null)
+    }
+  }
+
   const [activeTab, setActiveTab] = useState<Tab>('notule')
   const currentYear = String(new Date().getFullYear())
 
@@ -354,15 +380,27 @@ export function DocumentiContabiliClient({ notule, fattureAttese: initialFatture
                         )}
                       </td>
                       <td className="px-5 py-3">
-                        {n.pdf_url && (
-                          <a href={n.pdf_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-[#d64b55] hover:underline">
-                            <svg width="12" height="12" fill="none" viewBox="0 0 24 24">
-                              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="currentColor" strokeWidth="1.5"/>
-                              <polyline points="14 2 14 8 20 8" stroke="currentColor" strokeWidth="1.5"/>
-                            </svg>
-                            PDF
-                          </a>
-                        )}
+                        <div className="flex items-center gap-3">
+                          {n.pdf_url && (
+                            <a href={n.pdf_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-[#d64b55] hover:underline">
+                              <svg width="12" height="12" fill="none" viewBox="0 0 24 24">
+                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="currentColor" strokeWidth="1.5"/>
+                                <polyline points="14 2 14 8 20 8" stroke="currentColor" strokeWidth="1.5"/>
+                              </svg>
+                              PDF
+                            </a>
+                          )}
+                          {(n.stato !== 'accettata' || isSuperAdmin) && (
+                            <button
+                              onClick={() => handleRigenera(n)}
+                              disabled={rigenerandoId === n.id}
+                              title="Rigenera la notula con i dati attuali del formatore (es. IBAN aggiornato)"
+                              className="text-xs font-medium text-gray-500 hover:text-gray-800 border border-gray-200 hover:bg-gray-50 px-2.5 py-1 rounded-[7px] transition-colors disabled:opacity-50"
+                            >
+                              {rigenerandoId === n.id ? '...' : 'Rigenera'}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

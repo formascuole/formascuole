@@ -98,6 +98,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     token: null,
   }).eq('id', id)
 
+  // Libera i corsi: il formatore deve poter generare una nuova notula
+  await admin.from('corsi').update({ notula_id: null }).eq('notula_id', id)
+
   // Send email to formatore
   const { data: formatore } = await admin
     .from('profiles')

@@ -178,6 +178,7 @@ export default async function DocumentiContabiliPage() {
       <DocumentiContabiliClient
         notule={notule}
         fattureAttese={fattureAttese}
+        isSuperAdmin={isSuperAdmin}
       />
     </AppLayout>
   )
