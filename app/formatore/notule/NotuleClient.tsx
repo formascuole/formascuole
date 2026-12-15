@@ -43,6 +43,7 @@ export function NotuleClient({ corsiFatturabili, notule: initialNotule, formator
   const [notule, setNotule] = useState<Notula[]>(initialNotule)
   const [corsiFatturabiliState, setCorsiFatturabiliState] = useState<CorsoDaFatturare[]>(corsiFatturabili)
   const [inviandiIds, setInviandiIds] = useState<Set<string>>(new Set())
+  const [rigenerandoId, setRigenerandoId] = useState<string | null>(null)
 
   const toggleCorso = (id: string) => {
     const corso = corsiFatturabiliState.find(c => c.id === id)
@@ -116,6 +117,29 @@ export function NotuleClient({ corsiFatturabili, notule: initialNotule, formator
       }
     } finally {
       setInviandiIds(prev => { const next = new Set(prev); next.delete(notulaId); return next })
+    }
+  }
+
+  const handleRigeneraNotula = async (n: Notula) => {
+    if (!window.confirm(
+      `Rigenerare la notula n. ${n.numero}?\n\n` +
+      `Verrà creata una nuova bozza con lo stesso numero usando i dati attuali del tuo profilo (IBAN, banca, anagrafica). ` +
+      `Anche gli importi vengono ricalcolati sulle ore erogate e sulla tariffa attuali, quindi potrebbero cambiare.\n\n` +
+      `La versione attuale verrà eliminata. Dopo aver controllato il PDF dovrai inviare la notula.`
+    )) return
+    setRigenerandoId(n.id)
+    try {
+      const res = await fetch(`/api/notule/${n.id}/rigenera`, { method: 'POST' })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        window.alert(j.error || 'Errore durante la rigenerazione')
+        return
+      }
+      window.location.reload()
+    } catch {
+      window.alert('Errore di rete')
+    } finally {
+      setRigenerandoId(null)
     }
   }
 
@@ -321,6 +345,16 @@ export function NotuleClient({ corsiFatturabili, notule: initialNotule, formator
                               </svg>
                               PDF
                             </a>
+                          )}
+                          {(n.stato === 'bozza' || n.stato === 'rifiutata') && (
+                            <button
+                              onClick={() => handleRigeneraNotula(n)}
+                              disabled={rigenerandoId === n.id}
+                              title="Rigenera la notula con i dati attuali del tuo profilo (es. IBAN aggiornato)"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-800 border border-gray-200 hover:bg-gray-50 px-2.5 py-1.5 rounded-[7px] transition-colors disabled:opacity-50"
+                            >
+                              {rigenerandoId === n.id ? '...' : 'Rigenera'}
+                            </button>
                           )}
                           {n.stato === 'bozza' && (
                             <button
