@@ -2,8 +2,10 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient, checkIsSuperAdmin } from '@/lib/supabase/admin'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { QuestionariStatClient } from './QuestionariStatClient'
+import { QuestionariStatClient, type Attestato } from './QuestionariStatClient'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
+import { fetchAll } from '@/lib/fetch-all'
+import type { QuestionarioRisultato } from '@/lib/types'
 
 export default async function QuestionariStatPage() {
   const supabase = await createClient()
@@ -18,16 +20,21 @@ export default async function QuestionariStatPage() {
   const notifiche = await getUnreadNotificheCount(supabase, user.id)
 
   const admin = createAdminClient()
-  const { data: questionariRaw } = await admin
-    .from('questionari_risultati')
-    .select('*')
-    .not('media_formatore', 'is', null)
-    .not('media_contenuti', 'is', null)
-    .not('media_apprendimento', 'is', null)
-    .order('created_at', { ascending: false })
+  // Lettura a blocchi: PostgREST tronca a 1000 righe per query e i questionari sono di più
+  const questionariRaw = await fetchAll<QuestionarioRisultato>((from, to) =>
+    admin
+      .from('questionari_risultati')
+      .select('*')
+      .not('media_formatore', 'is', null)
+      .not('media_contenuti', 'is', null)
+      .not('media_apprendimento', 'is', null)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to)
+  )
 
   // Backfill null scuola/formatore/titolo_corso from linked corso + progetto
-  let questionari = questionariRaw || []
+  let questionari = questionariRaw
   const missingCourseIds = [...new Set(
     questionari
       .filter(q => q.corso_id && (!q.scuola || !q.formatore || !q.titolo_corso))
@@ -66,10 +73,14 @@ export default async function QuestionariStatPage() {
     })
   }
 
-  const { data: attestatiRaw } = await admin
-    .from('attestati')
-    .select('id, corso_id, nome_cognome, email, pdf_url, created_at, corso:corsi(title)')
-    .order('created_at', { ascending: false })
+  const attestatiRaw = await fetchAll<Attestato>((from, to) =>
+    admin
+      .from('attestati')
+      .select('id, corso_id, nome_cognome, email, pdf_url, created_at, corso:corsi(title)')
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to)
+  )
 
   return (
     <AppLayout
@@ -80,7 +91,7 @@ export default async function QuestionariStatPage() {
       notificheBadge={notifiche}
       isSuperAdmin={isSuperAdmin}
     >
-      <QuestionariStatClient questionari={questionari} attestati={attestatiRaw || []} />
+      <QuestionariStatClient questionari={questionari} attestati={attestatiRaw} />
     </AppLayout>
   )
 }

@@ -67,7 +67,7 @@ async function exportExcel(
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface Attestato {
+export interface Attestato {
   id: string
   corso_id: string | null
   nome_cognome: string

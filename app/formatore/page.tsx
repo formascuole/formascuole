@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetch-all'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -154,12 +155,19 @@ export default async function FormatorePage() {
 
   // Questionari per questo formatore — query both by corso_id and by name to catch
   // records submitted without the platform URL (where corso_id is null but formatore text is set)
-  const [byCorso, byName, { data: allQuestionari }] = await Promise.all([
+  const [byCorso, byName, allQuestionari] = await Promise.all([
     corsiIds.length > 0
       ? admin.from('questionari_risultati').select('*').in('corso_id', corsiIds).not('media_formatore', 'is', null).not('media_contenuti', 'is', null).not('media_apprendimento', 'is', null).order('created_at', { ascending: false })
       : Promise.resolve({ data: [] as import('@/lib/types').QuestionarioRisultato[] }),
     admin.from('questionari_risultati').select('*').eq('formatore', profile.nome).not('media_formatore', 'is', null).not('media_contenuti', 'is', null).not('media_apprendimento', 'is', null).order('created_at', { ascending: false }),
-    admin.from('questionari_risultati').select('media_formatore,media_contenuti,media_apprendimento,numero_risposte').not('media_formatore', 'is', null).not('media_contenuti', 'is', null).not('media_apprendimento', 'is', null),
+    // Media di tutta la piattaforma: lettura a blocchi (PostgREST tronca a 1000 righe per query)
+    fetchAll<{ media_formatore: number | null; media_contenuti: number | null; media_apprendimento: number | null; numero_risposte: number | null }>((from, to) =>
+      admin.from('questionari_risultati')
+        .select('media_formatore,media_contenuti,media_apprendimento,numero_risposte')
+        .not('media_formatore', 'is', null).not('media_contenuti', 'is', null).not('media_apprendimento', 'is', null)
+        .order('id')
+        .range(from, to)
+    ),
   ])
 
   const seenQ = new Set<string>()
