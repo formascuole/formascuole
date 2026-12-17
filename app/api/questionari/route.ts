@@ -68,6 +68,38 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient()
 
+  // ── Anti-duplicato ───────────────────────────────────────────────────────
+  // Il payload non ha un id univoco, quindi si confronta il contenuto: stesso corso,
+  // stessa data di somministrazione, stesse medie, stesso numero di risposte e stesso
+  // riassunto AI. Il riassunto AI è testo libero generato per quel gruppo di risposte,
+  // quindi due questionari diversi non lo condividono: se manca, non si deduplica
+  // (meglio un doppione che perdere un questionario vero).
+  const riassuntoNorm = stripHtml(riassunto_ai)
+  if (riassuntoNorm) {
+    let dupQuery = admin
+      .from('questionari_risultati')
+      .select('id')
+      .eq('riassunto_ai', riassuntoNorm)
+      .eq('numero_risposte', numero_risposte ? Number(numero_risposte) : 1)
+    dupQuery = corso_id ? dupQuery.eq('corso_id', String(corso_id)) : dupQuery.is('corso_id', null)
+    dupQuery = data_somministrazione
+      ? dupQuery.eq('data_somministrazione', String(data_somministrazione))
+      : dupQuery.is('data_somministrazione', null)
+    const mf = toMedia(media_formatore)
+    const mc = toMedia(media_contenuti)
+    const ma = toMedia(media_apprendimento)
+    dupQuery = mf !== null ? dupQuery.eq('media_formatore', mf) : dupQuery.is('media_formatore', null)
+    dupQuery = mc !== null ? dupQuery.eq('media_contenuti', mc) : dupQuery.is('media_contenuti', null)
+    dupQuery = ma !== null ? dupQuery.eq('media_apprendimento', ma) : dupQuery.is('media_apprendimento', null)
+
+    const { data: esistente } = await dupQuery.limit(1).maybeSingle()
+    if (esistente) {
+      console.log('[questionari/webhook] duplicato ignorato, id esistente:', esistente.id)
+      // Nessun nuovo insert e nessun nuovo attestato (già gestito al primo invio)
+      return NextResponse.json({ success: true, duplicate: true, id: esistente.id })
+    }
+  }
+
   const { data, error } = await admin
     .from('questionari_risultati')
     .insert({
