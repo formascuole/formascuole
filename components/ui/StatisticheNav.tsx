@@ -6,6 +6,7 @@ const TABS = [
   { label: 'Panoramica', href: '/statistiche', exact: true },
   { label: 'Corsi', href: '/statistiche/corsi', exact: false },
   { label: 'Valutazioni', href: '/statistiche/questionari', exact: false },
+  { label: 'Ranking formatori', href: '/statistiche/ranking', exact: false },
 ]
 
 export function StatisticheNav() {
