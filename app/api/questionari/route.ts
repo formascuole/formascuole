@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 
+// Il webhook ora attende la generazione dell'attestato: serve più dei 10s di default
+export const maxDuration = 60
+
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://formascuole.vercel.app'
 
 function stripHtml(s: unknown): string | null {
@@ -131,7 +134,7 @@ export async function POST(request: NextRequest) {
 
   console.log('[questionari/webhook] inserted id:', data.id)
 
-  // Fire-and-forget attestato generation
+  // Generazione dell'attestato (attesa prima di rispondere, vedi sotto)
   console.log('[questionari/webhook] vuole_attestato:', JSON.stringify(vuole_attestato))
   console.log('[questionari/webhook] attestato_email:', JSON.stringify(attestato_email))
   console.log('[questionari/webhook] corso_id:', JSON.stringify(corso_id))
@@ -139,6 +142,8 @@ export async function POST(request: NextRequest) {
   const vuoleAttestatoNorm = String(vuole_attestato ?? '').toLowerCase().replace(/[ìí]/g, 'i').trim()
   const wantsAttestato = ['si', 'yes', 'true', '1'].includes(vuoleAttestatoNorm)
   console.log('[questionari/webhook] wantsAttestato:', wantsAttestato, '(normalized:', vuoleAttestatoNorm, ')')
+
+  let attestatoEsito: { generato: boolean; email_inviata?: boolean; errore?: string | null } | null = null
 
   if (wantsAttestato && corso_id && attestato_nome && attestato_cognome && attestato_email) {
     const attestatoUrl = `${APP_URL}/api/attestati/genera`
@@ -149,23 +154,42 @@ export async function POST(request: NextRequest) {
       attestato_cognome: String(attestato_cognome),
       attestato_email: String(attestato_email),
     }
-    // Fire-and-forget — don't await so the webhook responds immediately
-    fetch(attestatoUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-webhook-secret': process.env.WEBHOOK_SECRET ?? '',
-      },
-      body: JSON.stringify(payload),
-    })
-      .then(async res => {
-        const resBody = await res.json().catch(() => ({}))
+    // La chiamata va ATTESA prima di rispondere: su Vercel un lavoro lasciato in sospeso dopo la
+    // risposta può restare congelato (attestati mancanti o in ritardo). Un errore qui non deve far
+    // fallire il webhook: il questionario è già salvato e Make non deve rinviarlo.
+    try {
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 45000)
+      const res = await fetch(attestatoUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-webhook-secret': process.env.WEBHOOK_SECRET ?? '',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeout))
+      const resBody = await res.json().catch(() => ({})) as { email_inviata?: boolean; email_errore?: string | null; error?: string }
+      if (!res.ok) {
+        attestatoEsito = { generato: false, errore: resBody.error ?? `HTTP ${res.status}` }
+        console.error('[questionari/webhook] ATTESTATO NON GENERATO', JSON.stringify({ corso_id, email: attestato_email, status: res.status, errore: resBody.error }))
+      } else {
+        attestatoEsito = { generato: true, email_inviata: resBody.email_inviata !== false, errore: resBody.email_errore ?? null }
         console.log('[questionari/webhook] attestato genera response:', res.status, JSON.stringify(resBody))
-      })
-      .catch(err => console.error('[questionari/webhook] attestato genera fetch error:', err))
+      }
+    } catch (err) {
+      attestatoEsito = { generato: false, errore: err instanceof Error ? err.message : String(err) }
+      console.error('[questionari/webhook] ATTESTATO NON GENERATO (errore di rete o timeout)', JSON.stringify({ corso_id, email: attestato_email, errore: attestatoEsito.errore }))
+    }
   } else {
     console.log('[questionari/webhook] attestato skipped — missing fields or wantsAttestato=false')
+    // Richiesta di attestato ma dati incompleti: era un salto silenzioso, ora resta nei log con i campi mancanti
+    if (wantsAttestato) {
+      console.error('[questionari/webhook] ATTESTATO RICHIESTO MA NON GENERABILE', JSON.stringify({
+        corso_id: corso_id ?? null, nome: !!attestato_nome, cognome: !!attestato_cognome, email: !!attestato_email,
+      }))
+    }
   }
 
-  return NextResponse.json({ success: true, id: data.id })
+  return NextResponse.json({ success: true, id: data.id, attestato: attestatoEsito })
 }

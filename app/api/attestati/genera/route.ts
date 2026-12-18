@@ -4,6 +4,9 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateAttestatoPdf } from '@/lib/generate-attestato-pdf'
 
+// La generazione (PDF, upload, email) può richiedere alcuni secondi: evita il taglio a 10s di default
+export const maxDuration = 60
+
 const resend = new Resend(process.env.RESEND_API_KEY)
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://formascuole.vercel.app'
 
@@ -103,7 +106,11 @@ in allegato trovi l'attestato di partecipazione per il corso:
 Cordiali saluti,
 Il team Formascuole`
 
-  await resend.emails.send({
+  // resend.emails.send non lancia eccezioni sugli errori di invio: li restituisce in { error }
+  let emailInviata = false
+  let emailErrore: string | null = null
+  try {
+    const { error: emailError } = await resend.emails.send({
     from: 'Formascuole <noreply@formascuole.it>',
     to: attestato_email.trim(),
     subject: `Il tuo attestato di partecipazione — ${corso.title}`,
@@ -123,9 +130,18 @@ Il team Formascuole`
       filename: `attestato-${nome_cognome.replace(/\s+/g, '-').toLowerCase()}.pdf`,
       content: pdfBuffer.toString('base64'),
     }],
-  }).catch(err => console.error('[attestati] Email error:', err))
+    })
+    if (emailError) emailErrore = emailError.message
+    else emailInviata = true
+  } catch (err) {
+    emailErrore = err instanceof Error ? err.message : String(err)
+  }
+  if (!emailInviata) {
+    console.error('[attestati/genera] EMAIL NON INVIATA', JSON.stringify({ corso_id, email: attestato_email.trim(), errore: emailErrore }))
+  }
 
-  return NextResponse.json({ success: true, attestato })
+
+  return NextResponse.json({ success: true, attestato, email_inviata: emailInviata, email_errore: emailErrore })
 }
 
 export async function GET(req: NextRequest) {

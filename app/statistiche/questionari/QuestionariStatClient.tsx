@@ -154,7 +154,12 @@ export function QuestionariStatClient({ questionari, attestati }: Props) {
       })
       const data = await res.json()
       if (res.ok) {
-        setGeneraSuccess(`Attestato generato e inviato a ${generaForm.email}`)
+        if (data.email_inviata === false) {
+          // L'attestato esiste ma l'email non è partita: non va presentato come inviato
+          setGeneraError(`Attestato generato, ma l'email a ${generaForm.email} NON è stata inviata (${data.email_errore || 'errore sconosciuto'}). Verifica l'indirizzo e reinvialo dall'elenco attestati.`)
+        } else {
+          setGeneraSuccess(`Attestato generato e inviato a ${generaForm.email}`)
+        }
         setGeneraForm({ nome: '', cognome: '', email: '', corso_id: '', corso_label: '' })
         setCorsiSearch('')
         setCorsiResults([])
