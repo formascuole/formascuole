@@ -24,6 +24,7 @@ interface MeseRow {
 
 interface CorsoRow {
   titolo: string
+  scuola: string
   risposte: number
   media: number
   prima: string         // data del primo questionario del corso
@@ -47,7 +48,7 @@ function labelMese(ym: string): string {
 
 export function calcolaTrend(questionari: QuestionarioRisultato[]): { mesi: MeseRow[]; corsi: CorsoRow[] } {
   const perMese = new Map<string, { somma: number; risposte: number }>()
-  const perCorso = new Map<string, { titolo: string; somma: number; risposte: number; prima: string }>()
+  const perCorso = new Map<string, { titolo: string; scuola: string; somma: number; risposte: number; prima: string }>()
 
   for (const q of questionari) {
     const n = q.numero_risposte ?? 1
@@ -61,8 +62,10 @@ export function calcolaTrend(questionari: QuestionarioRisultato[]): { mesi: Mese
       perMese.set(data, m)
     }
     const titolo = normalizzaTitolo(q.titolo_corso) || 'Corso non indicato'
-    const key = titolo.toLowerCase()
-    const c = perCorso.get(key) ?? { titolo, somma: 0, risposte: 0, prima: giorno }
+    const scuola = normalizzaTitolo(q.scuola) || 'Scuola non indicata'
+    // Un corso = titolo + scuola: le edizioni dello stesso corso in scuole diverse restano separate
+    const key = `${titolo.toLowerCase()}|${scuola.toLowerCase()}`
+    const c = perCorso.get(key) ?? { titolo, scuola, somma: 0, risposte: 0, prima: giorno }
     if (giorno && (!c.prima || giorno < c.prima)) c.prima = giorno
     c.somma += media * n
     c.risposte += n
@@ -87,7 +90,7 @@ export function calcolaTrend(questionari: QuestionarioRisultato[]): { mesi: Mese
   }
 
   const corsi: CorsoRow[] = Array.from(perCorso.values())
-    .map(c => ({ titolo: c.titolo, risposte: c.risposte, media: c.somma / c.risposte, prima: c.prima }))
+    .map(c => ({ titolo: c.titolo, scuola: c.scuola, risposte: c.risposte, media: c.somma / c.risposte, prima: c.prima }))
     // Ordine cronologico: dal corso con il primo questionario più vecchio al più recente
     .sort((a, b) => a.prima.localeCompare(b.prima))
 
@@ -153,6 +156,7 @@ export function TrendValutazioni({ questionari, mediaPiattaforma = null }: Props
             <thead>
               <tr className="text-left text-[11px] text-gray-400 uppercase tracking-wide">
                 <th className="py-1.5 pr-3 font-medium">Corso</th>
+                <th className="py-1.5 px-3 font-medium">Scuola</th>
                 <th className="py-1.5 px-3 font-medium whitespace-nowrap">Primo questionario</th>
                 <th className="py-1.5 px-3 font-medium text-right">Risposte</th>
                 <th className="py-1.5 pl-3 font-medium text-right">Media</th>
@@ -160,8 +164,9 @@ export function TrendValutazioni({ questionari, mediaPiattaforma = null }: Props
             </thead>
             <tbody>
               {corsi.map(c => (
-                <tr key={c.titolo} style={{ borderTop: '0.5px solid #f0f0f0' }}>
+                <tr key={`${c.titolo}|${c.scuola}`} style={{ borderTop: '0.5px solid #f0f0f0' }}>
                   <td className="py-2 pr-3 text-gray-700">{c.titolo}</td>
+                  <td className="py-2 px-3 text-gray-500">{c.scuola}</td>
                   <td className="py-2 px-3 text-gray-500 whitespace-nowrap">{c.prima ? c.prima.split('-').reverse().join('/') : '—'}</td>
                   <td className="py-2 px-3 text-right text-gray-500">{c.risposte}</td>
                   <td className="py-2 pl-3 text-right font-semibold text-gray-900">{c.media.toFixed(2)}</td>
