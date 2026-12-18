@@ -14,12 +14,21 @@ interface Props {
   mediaPiattaforma?: number | null
 }
 
+interface CorsoMese {
+  titolo: string
+  scuola: string
+  risposte: number
+  media: number
+  prima: string          // data del primo questionario del corso in quel mese
+}
+
 interface MeseRow {
   mese: string          // YYYY-MM
   label: string         // es. "set 26"
   risposte: number
   mediaMese: number | null
   mediaCumulata: number
+  corsi: CorsoMese[]     // corsi con risposte in quel mese, per il tooltip
 }
 
 interface CorsoRow {
@@ -46,25 +55,53 @@ function labelMese(ym: string): string {
   return `${mese} ${String(y).slice(2)}`
 }
 
+// Chiave del corso per ogni questionario: l'edizione (corso_id) se c'è. Senza corso_id si unisce
+// all'edizione solo se titolo + scuola corrispondono a una sola edizione; altrimenti resta a parte.
+function chiaviCorso(questionari: QuestionarioRisultato[]): string[] {
+  const base = (q: QuestionarioRisultato) =>
+    `${normalizzaTitolo(q.titolo_corso).toLowerCase()}|${normalizzaTitolo(q.scuola).toLowerCase()}`
+  const perBase = new Map<string, Set<string>>()
+  for (const q of questionari) {
+    if (!q.corso_id) continue
+    const b = base(q)
+    const set = perBase.get(b) ?? new Set<string>()
+    set.add(q.corso_id)
+    perBase.set(b, set)
+  }
+  return questionari.map(q => {
+    if (q.corso_id) return `id:${q.corso_id}`
+    const ids = perBase.get(base(q))
+    if (ids && ids.size === 1) return `id:${Array.from(ids)[0]}`
+    return `nome:${base(q)}`
+  })
+}
+
 export function calcolaTrend(questionari: QuestionarioRisultato[]): { mesi: MeseRow[]; corsi: CorsoRow[] } {
-  const perMese = new Map<string, { somma: number; risposte: number }>()
+  const perMese = new Map<string, { somma: number; risposte: number; corsi: Map<string, { titolo: string; scuola: string; somma: number; risposte: number; prima: string }> }>()
   const perCorso = new Map<string, { titolo: string; scuola: string; somma: number; risposte: number; prima: string }>()
 
-  for (const q of questionari) {
+  const chiavi = chiaviCorso(questionari)
+  for (let i = 0; i < questionari.length; i++) {
+    const q = questionari[i]
     const n = q.numero_risposte ?? 1
     const media = mediaRiga(q)
     const giorno = (q.data_somministrazione || q.created_at || '').slice(0, 10)
     const data = giorno.slice(0, 7)
-    if (data.length === 7) {
-      const m = perMese.get(data) ?? { somma: 0, risposte: 0 }
-      m.somma += media * n
-      m.risposte += n
-      perMese.set(data, m)
-    }
     const titolo = normalizzaTitolo(q.titolo_corso) || 'Corso non indicato'
     const scuola = normalizzaTitolo(q.scuola) || 'Scuola non indicata'
-    // Un corso = titolo + scuola: le edizioni dello stesso corso in scuole diverse restano separate
-    const key = `${titolo.toLowerCase()}|${scuola.toLowerCase()}`
+    // Un corso = un'edizione (corso_id): edizioni diverse, anche nella stessa scuola, restano separate
+    const key = chiavi[i]
+    if (data.length === 7) {
+      const m = perMese.get(data) ?? { somma: 0, risposte: 0, corsi: new Map() }
+      m.somma += media * n
+      m.risposte += n
+      const cm = m.corsi.get(key) ?? { titolo, scuola, somma: 0, risposte: 0, prima: giorno }
+      if (giorno && (!cm.prima || giorno < cm.prima)) cm.prima = giorno
+      cm.somma += media * n
+      cm.risposte += n
+      m.corsi.set(key, cm)
+      perMese.set(data, m)
+    }
     const c = perCorso.get(key) ?? { titolo, scuola, somma: 0, risposte: 0, prima: giorno }
     if (giorno && (!c.prima || giorno < c.prima)) c.prima = giorno
     c.somma += media * n
@@ -86,6 +123,9 @@ export function calcolaTrend(questionari: QuestionarioRisultato[]): { mesi: Mese
       risposte: m.risposte,
       mediaMese: m.risposte >= MIN_RISPOSTE_MESE ? m.somma / m.risposte : null,
       mediaCumulata: sommaCum / risposteCum,
+      corsi: Array.from(m.corsi.values())
+        .map(c => ({ titolo: c.titolo, scuola: c.scuola, risposte: c.risposte, media: c.somma / c.risposte, prima: c.prima }))
+        .sort((a, b) => a.prima.localeCompare(b.prima)),
     })
   }
 
@@ -111,6 +151,16 @@ function TooltipTrend({ active, payload }: { active?: boolean; payload?: Readonl
         </span>
       </div>
       <div className="text-gray-500">Media cumulata: <span className="font-medium text-gray-800">{row.mediaCumulata.toFixed(2)}</span></div>
+      {row.corsi.length > 0 && (
+        <div className="mt-2 pt-2 space-y-1.5" style={{ borderTop: '0.5px solid #e5e5e5', maxWidth: 280 }}>
+          {row.corsi.map(c => (
+            <div key={`${c.titolo}|${c.scuola}|${c.prima}`}>
+              <div className="font-medium text-gray-800 leading-snug">{c.titolo}</div>
+              <div className="text-gray-500">{c.scuola} · dal {c.prima.split('-').reverse().join('/')} · {c.risposte} {c.risposte === 1 ? 'risposta' : 'risposte'} · media {c.media.toFixed(2)}</div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -164,7 +214,7 @@ export function TrendValutazioni({ questionari, mediaPiattaforma = null }: Props
             </thead>
             <tbody>
               {corsi.map(c => (
-                <tr key={`${c.titolo}|${c.scuola}`} style={{ borderTop: '0.5px solid #f0f0f0' }}>
+                <tr key={`${c.titolo}|${c.scuola}|${c.prima}`} style={{ borderTop: '0.5px solid #f0f0f0' }}>
                   <td className="py-2 pr-3 text-gray-700">{c.titolo}</td>
                   <td className="py-2 px-3 text-gray-500">{c.scuola}</td>
                   <td className="py-2 px-3 text-gray-500 whitespace-nowrap">{c.prima ? c.prima.split('-').reverse().join('/') : '—'}</td>
