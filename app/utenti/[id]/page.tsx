@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetch-all'
 import { redirect, notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { checkIsSuperAdmin, createAdminClient } from '@/lib/supabase/admin'
@@ -126,13 +127,19 @@ export default async function UtenteDetailPage({ params }: { params: Promise<{ i
 
   // Questionari per questo formatore — two-query merge to catch records with corso_id null
   const corsiIds = (corsiFormatore || []).map(c => c.id)
-  const [{ data: qByCorso }, { data: qByName }, { data: allQuestionari }] = await Promise.all([
+  const [{ data: qByCorso }, { data: qByName }, allQuestionari] = await Promise.all([
     corsiIds.length > 0
       ? adminQ.from('questionari_risultati').select('*').in('corso_id', corsiIds).not('media_formatore', 'is', null).not('media_contenuti', 'is', null).not('media_apprendimento', 'is', null).order('created_at', { ascending: false })
       : Promise.resolve({ data: [] as import('@/lib/types').QuestionarioRisultato[] }),
     adminQ.from('questionari_risultati').select('*').eq('formatore', profile.nome).not('media_formatore', 'is', null).not('media_contenuti', 'is', null).not('media_apprendimento', 'is', null).order('created_at', { ascending: false }),
-    // media globale: solo i questionari di questo formatore (per corso_id o per nome)
-    Promise.resolve({ data: null as null }),
+    // Media di tutta la piattaforma: lettura a blocchi (PostgREST tronca a 1000 righe per query)
+    fetchAll<{ media_formatore: number | null; media_contenuti: number | null; media_apprendimento: number | null; numero_risposte: number | null }>((from, to) =>
+      adminQ.from('questionari_risultati')
+        .select('media_formatore,media_contenuti,media_apprendimento,numero_risposte')
+        .not('media_formatore', 'is', null).not('media_contenuti', 'is', null).not('media_apprendimento', 'is', null)
+        .order('id')
+        .range(from, to)
+    ),
   ])
 
   const seenQ = new Set<string>()
@@ -140,13 +147,13 @@ export default async function UtenteDetailPage({ params }: { params: Promise<{ i
     .filter(q => { if (seenQ.has(q.id)) return false; seenQ.add(q.id); return true })
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 
-  // Media globale ponderata per numero risposte, calcolata solo sui questionari di questo formatore
-  const globalTot = questionari.reduce((s, q) => s + (q.numero_risposte ?? 1), 0)
-  const globalMedia = globalTot > 0
-    ? questionari.reduce((s, q) => {
+  // Media di tutta la piattaforma, ponderata per numero di risposte (stessa formula delle altre schermate)
+  const platformTot = (allQuestionari || []).reduce((s, q) => s + (q.numero_risposte ?? 1), 0)
+  const globalMedia = platformTot > 0
+    ? (allQuestionari || []).reduce((s, q) => {
         const avg = (Number(q.media_formatore ?? 0) + Number(q.media_contenuti ?? 0) + Number(q.media_apprendimento ?? 0)) / 3
         return s + avg * (q.numero_risposte ?? 1)
-      }, 0) / globalTot
+      }, 0) / platformTot
     : null
 
   // Fetch formatore skills and all tags

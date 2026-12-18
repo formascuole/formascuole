@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Profile, CorsoConOre, UserRole, QuestionarioRisultato, Tag } from '@/lib/types'
 import { QuestionariBlock, QuestionariMiniCard } from '@/components/ui/QuestionariBlock'
+import { TrendValutazioni } from '@/components/ui/TrendValutazioni'
 import { Avatar } from '@/components/ui/Avatar'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { StatCard } from '@/components/ui/StatCard'
@@ -499,6 +500,11 @@ export function UtenteDetailClient({ profile, corsiFormatore, corsiTutor, isSupe
               <QuestionariBlock questionari={questionari} showTexts showStorico />
             </div>
           </div>
+          {questionari.length > 0 && (
+            <div className="mt-4">
+              <TrendValutazioni questionari={questionari} mediaPiattaforma={mediaGlobale ?? null} />
+            </div>
+          )}
         </div>
       )}
 

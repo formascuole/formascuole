@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CorsoConOre, Profile, QuestionarioRisultato } from '@/lib/types'
 import { QuestionariMiniCard } from '@/components/ui/QuestionariBlock'
+import { TrendValutazioni } from '@/components/ui/TrendValutazioni'
 import { OreCounter } from '@/components/ui/OreCounter'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { DualProgressBar } from '@/components/ui/DualProgressBar'
@@ -410,6 +411,11 @@ export function FormatoreClient({ corsi, profile, finanziamenti, questionari = [
       {/* Valutazioni */}
       <div className="mb-8">
         <QuestionariMiniCard questionari={questionari} mediaGlobale={mediaGlobale} />
+        {questionari.length > 0 && (
+          <div className="mt-4">
+            <TrendValutazioni questionari={questionari} />
+          </div>
+        )}
       </div>
 
       {/* Corsi raggruppati per progetto */}
