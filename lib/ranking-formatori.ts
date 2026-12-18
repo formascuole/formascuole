@@ -13,12 +13,14 @@ import { fetchAll } from '@/lib/fetch-all'
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const PESI = {
-  valutazione: 25,
+  valutazione: 30,
   ore: 10,
   accettazione: 10,
-  calendario: 15,
-  conferma_ore: 15,
-  questionari: 15,
+  // Solo informativo (peso 0): il ritardo dipende spesso dall'OK della scuola.
+  // Resta visibile in tabella ma non entra nel punteggio finale.
+  calendario: 0,
+  conferma_ore: 20,
+  questionari: 20,
   solleciti: 5,
   stabilita: 5,
 } as const

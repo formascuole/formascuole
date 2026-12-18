@@ -147,7 +147,7 @@ export function RankingClient({ righe, da, a, pesi, soglie }: Props) {
               {COLONNE.map(c => (
                 <th key={c.key} className="px-3 py-3 text-center font-medium cursor-pointer select-none" onClick={() => setOrdine(c.key)}>
                   {c.label} {ordine === c.key && '↓'}
-                  <div className="normal-case text-[10px] text-gray-400 font-normal">peso {pesi[c.key]}%</div>
+                  <div className="normal-case text-[10px] text-gray-400 font-normal">{pesi[c.key] > 0 ? `peso ${pesi[c.key]}%` : 'solo informativo'}</div>
                 </th>
               ))}
             </tr>
@@ -202,7 +202,7 @@ export function RankingClient({ righe, da, a, pesi, soglie }: Props) {
           <li><b>Valutazione ({pesi.valutazione}%)</b>: media dei tre punteggi del questionario, pesata sulle risposte. Da {soglie.valutazione_min} a {soglie.valutazione_max} corrisponde a 0–100 punti. Con pochi questionari la media viene avvicinata a quella della piattaforma.</li>
           <li><b>Ore erogate ({pesi.ore}%)</b>: ore di sessioni confermate nel periodo, in proporzione al formatore con più ore. Misura il volume, non la qualità.</li>
           <li><b>Accettazione ({pesi.accettazione}%)</b>: ore mediane tra richiesta e risposta. Fino a {soglie.accettazione_ore_ok} h = 100 punti, {soglie.accettazione_ore_ko} h = 0 (oltre, il sistema revoca l&apos;assegnazione).</li>
-          <li><b>Calendario ({pesi.calendario}%)</b>: giorni mediani tra accettazione e calendario completo (ore pianificate pari a quelle del corso), sia che le sessioni le abbia inserite il formatore sia l&apos;amministrazione. Fino a {soglie.calendario_giorni_ok} giorni = 100 punti, {soglie.calendario_giorni_ko} o più = 0.</li>
+          <li><b>Calendario ({pesi.calendario > 0 ? `${pesi.calendario}%` : 'solo informativo, non incide sul punteggio'})</b>: giorni mediani tra accettazione e calendario completo (ore pianificate pari a quelle del corso), sia che le sessioni le abbia inserite il formatore sia l&apos;amministrazione. Fino a {soglie.calendario_giorni_ok} giorni = 100 punti, {soglie.calendario_giorni_ko} o più = 0.</li>
           <li><b>Conferma ore ({pesi.conferma_ore}%)</b>: % di sessioni confermate entro {soglie.conferma_giorni} giorni dalla fine.</li>
           <li><b>Questionari ({pesi.questionari}%)</b>: % di corsi con questionario generato entro {soglie.questionario_giorni} giorni dall&apos;ultima sessione (solo corsi già scaduti). Conta l&apos;ultima generazione registrata.</li>
           <li><b>Solleciti ({pesi.solleciti}%)</b>: % di corsi per cui è partito almeno un sollecito di ritardo (accettazione o questionario); più bassa = meglio. I solleciti sul calendario non contano, perché spesso dipendono dall&apos;OK della scuola.</li>
