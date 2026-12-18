@@ -33,7 +33,7 @@ export const SOGLIE = {
   /** Accettazione: entro 24 h = 100 punti, 48 h (limite oltre cui il sistema revoca l'assegnazione) = 0. */
   accettazione_ore_ok: 24,
   accettazione_ore_ko: 48,
-  /** Calendario: dall'accettazione all'invio del calendario. Entro 7 giorni = 100, 30 giorni o più = 0. */
+  /** Calendario: dall'accettazione al calendario completo. Entro 7 giorni = 100, 30 giorni o più = 0. */
   calendario_giorni_ok: 7,
   calendario_giorni_ko: 30,
   /** Conferma ore: una sessione è puntuale se confermata entro N giorni dalla sua fine. */
@@ -121,7 +121,7 @@ export async function calcolaRanking(
   const oggi = new Date().toISOString().substring(0, 10)
 
   // ── Lettura dati (tutte le query a blocchi: PostgREST tronca a 1000 righe) ──
-  const [corsi, sessioni, solleciti, log, quest] = await Promise.all([
+  const [corsi, sessioni, solleciti, calendariCompleti, log, quest] = await Promise.all([
     fetchAll<CorsoRow>((f, t) =>
       admin.from('corsi')
         .select('id, formatore_id, stato_assegnazione, accettazione_richiesta_at, accettazione_risposta_at, calendario_inviato_at, questionario_generato_at')
@@ -135,6 +135,13 @@ export async function calcolaRanking(
         .select('corso_id, tipo')
         .in('tipo', [...SOLLECITI_RITARDO])
         .gte('sent_at', da ?? '1970-01-01').lte('sent_at', a ? `${a}T23:59:59` : '2999-12-31')
+        .order('id').range(f, t)),
+    // Evento "calendario completo": registrato una sola volta quando le ore pianificate raggiungono
+    // quelle del corso, indipendentemente da chi ha inserito le sessioni (formatore o amministrazione).
+    fetchAll<{ corso_id: string; sent_at: string }>((f, t) =>
+      admin.from('solleciti_log')
+        .select('corso_id, sent_at')
+        .eq('tipo', 'notifica_calendario_completo')
         .order('id').range(f, t)),
     fetchAll<LogRow>((f, t) =>
       admin.from('sessioni_log')
@@ -157,6 +164,12 @@ export async function calcolaRanking(
   for (const p of (profili ?? []) as { id: string; nome: string }[]) {
     nomeById.set(p.id, p.nome)
     idByNome.set(norm(p.nome), p.id)
+  }
+
+  const calendarioCompletoAt = new Map<string, string>()
+  for (const r of calendariCompleti) {
+    const prec = calendarioCompletoAt.get(r.corso_id)
+    if (!prec || r.sent_at < prec) calendarioCompletoAt.set(r.corso_id, r.sent_at)
   }
 
   const formatoreDelCorso = new Map(corsi.map(c => [c.id, c.formatore_id as string]))
@@ -218,8 +231,11 @@ export async function calcolaRanking(
         const h = (new Date(c.accettazione_risposta_at).getTime() - new Date(c.accettazione_richiesta_at).getTime()) / 3600000
         if (h >= 0) oreAcc.push(h)
       }
-      if (c.accettazione_risposta_at && c.calendario_inviato_at && inPeriodo(day(c.calendario_inviato_at))) {
-        const g = (new Date(c.calendario_inviato_at).getTime() - new Date(c.accettazione_risposta_at).getTime()) / 86400000
+      // Stesso criterio per tutti: dall'accettazione al calendario completo (chiunque lo abbia inserito).
+      // Se manca l'evento (corsi precedenti alla sua introduzione) si usa l'invio del calendario alla scuola.
+      const calendarioPronto = calendarioCompletoAt.get(c.id) ?? c.calendario_inviato_at
+      if (c.accettazione_risposta_at && calendarioPronto && inPeriodo(day(calendarioPronto))) {
+        const g = (new Date(calendarioPronto).getTime() - new Date(c.accettazione_risposta_at).getTime()) / 86400000
         giorniCal.push(Math.max(0, g))
       }
     }
