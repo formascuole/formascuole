@@ -44,11 +44,15 @@ export const SOGLIE = {
   stabilita_tasso_ko: 0.25,
 } as const
 
-/** Solleciti che segnalano un ritardo del formatore (conteggiati una volta per corso). */
+/**
+ * Solleciti che segnalano un ritardo del formatore (conteggiati una volta per corso).
+ * Esclusi di proposito i solleciti sul calendario incompleto (sollecito_1/2/3): spesso il
+ * formatore ha il calendario pronto ma attende l'OK della scuola, quindi il ritardo non
+ * dipende da lui.
+ */
 export const SOLLECITI_RITARDO = [
-  'sollecito_1', 'sollecito_2', 'sollecito_3', // calendario incompleto
-  'reminder_accettazione',                     // assegnazione non accettata
-  'reminder_questionario',                     // questionario non somministrato
+  'reminder_accettazione', // assegnazione non accettata
+  'reminder_questionario', // questionario non somministrato
 ] as const
 
 export interface RankingRiga {

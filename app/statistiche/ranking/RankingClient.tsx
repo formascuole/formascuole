@@ -205,7 +205,7 @@ export function RankingClient({ righe, da, a, pesi, soglie }: Props) {
           <li><b>Calendario ({pesi.calendario}%)</b>: giorni mediani tra accettazione e calendario completo (ore pianificate pari a quelle del corso), sia che le sessioni le abbia inserite il formatore sia l&apos;amministrazione. Fino a {soglie.calendario_giorni_ok} giorni = 100 punti, {soglie.calendario_giorni_ko} o più = 0.</li>
           <li><b>Conferma ore ({pesi.conferma_ore}%)</b>: % di sessioni confermate entro {soglie.conferma_giorni} giorni dalla fine.</li>
           <li><b>Questionari ({pesi.questionari}%)</b>: % di corsi con questionario generato entro {soglie.questionario_giorni} giorni dall&apos;ultima sessione (solo corsi già scaduti). Conta l&apos;ultima generazione registrata.</li>
-          <li><b>Solleciti ({pesi.solleciti}%)</b>: % di corsi per cui è partito almeno un sollecito di ritardo (accettazione, calendario, questionario); più bassa = meglio.</li>
+          <li><b>Solleciti ({pesi.solleciti}%)</b>: % di corsi per cui è partito almeno un sollecito di ritardo (accettazione o questionario); più bassa = meglio. I solleciti sul calendario non contano, perché spesso dipendono dall&apos;OK della scuola.</li>
           <li><b>Stabilità ({pesi.stabilita}%)</b>: modifiche o eliminazioni di sessioni motivate da &laquo;impegno del formatore&raquo; sul totale delle sessioni; a {Math.round(soglie.stabilita_tasso_ko * 100)}% o più = 0 punti.</li>
         </ul>
         <p className="mt-3 text-xs text-gray-400">
