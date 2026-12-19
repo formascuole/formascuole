@@ -15,6 +15,7 @@ const CRON_SECRET = process.env.CRON_SECRET
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://formascuole.vercel.app'
 
 function buildQuestionarioUrlServer(params: {
+  corsoId: string
   scuola: string
   titoloCorso: string
   formatore: string
@@ -24,6 +25,8 @@ function buildQuestionarioUrlServer(params: {
 }): string {
   const base = new URL('https://www.formascuole.it/')
   base.searchParams.set('ff_landing', '13')
+  // corso_id serve al webhook per collegare il questionario al corso e generare l'attestato
+  base.searchParams.set('corso_id', params.corsoId)
   base.searchParams.set('scuola', params.scuola)
   base.searchParams.set('titolo_corso', params.titoloCorso)
   base.searchParams.set('formatore', params.formatore)
@@ -417,6 +420,7 @@ export async function GET(request: NextRequest) {
         : { data: null }
 
       const questionarioUrl = buildQuestionarioUrlServer({
+        corsoId,
         scuola: progetto?.school_name || '',
         titoloCorso: corso.title,
         formatore: formatore.nome,
