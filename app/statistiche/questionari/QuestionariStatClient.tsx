@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react'
 import { QuestionarioRisultato } from '@/lib/types'
 import { computeAggregates, StarRating } from '@/components/ui/QuestionariBlock'
 import { StatisticheNav } from '@/components/ui/StatisticheNav'
+import { RecuperoAttestati } from '@/components/ui/RecuperoAttestati'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -325,6 +326,9 @@ export function QuestionariStatClient({ questionari, attestati }: Props) {
       {/* ── ATTESTATI TAB ─────────────────────────────── */}
       {tab === 'attestati' && (
         <div>
+          {/* ── Recupero da export Fluent Forms ── */}
+          <RecuperoAttestati attestati={attestati} />
+
           {/* ── Genera attestato manuale ── */}
           <div className="mb-4 bg-white rounded-xl overflow-hidden" style={{ border: '0.5px solid #e5e5e5' }}>
             <button
