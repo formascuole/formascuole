@@ -346,8 +346,7 @@ export function EstrattiContoClient({ items, formatori, progetti, finanziamenti,
       row.margine += row.quota_progettazione
       if (row.partner_id) {
         if (row.is_subappalto) {
-          // subappalto: partner pays SVC → add imponibile to margine
-          row.margine += row.imponibile_sub
+          // subappalto: il ricavo del corso (fattura al partner) è già nel margine di ogni corso
         } else {
           const comm = calcCommissionePartner(row.fatturato_scuola)
           row.commissione_partner = comm.totale_ivato

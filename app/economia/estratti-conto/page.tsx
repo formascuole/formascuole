@@ -4,6 +4,8 @@ import { createAdminClient, checkIsSuperAdmin } from '@/lib/supabase/admin'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
 import { calcFinancials, type RegimeFiscale } from '@/lib/economia-utils'
+import { costoEnte } from '@/lib/progetti-completati'
+import { fetchAll } from '@/lib/fetch-all'
 import { EstrattiContoClient } from './EstrattiContoClient'
 
 export interface CorsoECItem {
@@ -78,29 +80,40 @@ export default async function EstrattiContoPage() {
 
   const admin = createAdminClient()
 
+  // corsi e sessioni vanno letti a blocchi: PostgREST tronca in silenzio a 1000 righe
   const [
     { data: profilesRaw },
-    { data: corsiRaw },
+    corsiRaw,
     { data: progettiRaw },
-    { data: sessioniRaw },
+    sessioniRaw,
     { data: finanziamentiRaw },
     { data: partnersRaw },
   ] = await Promise.all([
     admin.from('profiles').select('id, nome, tariffa_oraria_formatore, tariffa_oraria_tutor, regime_fiscale, rivalsa_iva, ha_partita_iva, inps_gestione_separata'),
-    admin.from('corsi')
-      .select('id, project_id, title, tipo, formatore_id, tutor_id, tutor_previsto, corso_completato, corso_completato_at, tariffa_oraria, tariffa_oraria_tutor, ore_tutoraggio, notula_id')
-      .eq('corso_completato', true)
-      .not('formatore_id', 'is', null),
+    fetchAll((from, to) =>
+      admin.from('corsi')
+        .select('id, project_id, title, tipo, formatore_id, tutor_id, tutor_previsto, corso_completato, corso_completato_at, tariffa_oraria, tariffa_oraria_tutor, ore_tutoraggio, notula_id')
+        .eq('corso_completato', true)
+        .not('formatore_id', 'is', null)
+        .order('id')
+        .range(from, to)
+    ),
     admin.from('progetti').select('id, school_name, finanziamento_id, partner_id, quota_progettazione, is_subappalto, subappalto_tariffa_formatore, subappalto_tariffa_tutor'),
-    admin.from('sessioni').select('corso_id, ore, data').eq('completata', true),
+    fetchAll((from, to) =>
+      admin.from('sessioni')
+        .select('id, corso_id, ore, data')
+        .eq('completata', true)
+        .order('id')
+        .range(from, to)
+    ),
     admin.from('finanziamenti').select('id, nome, tariffa_formatore_ora, tariffa_tutor_ora'),
     admin.from('partners').select('id, nome').order('nome'),
   ])
 
   const profiles = profilesRaw ?? []
-  const corsi = corsiRaw ?? []
+  const corsi = corsiRaw
   const progetti = progettiRaw ?? []
-  const sessioni = sessioniRaw ?? []
+  const sessioni = sessioniRaw
   const finanziamenti = finanziamentiRaw ?? []
   const partners = partnersRaw ?? []
 
@@ -182,7 +195,10 @@ export default async function EstrattiContoPage() {
       ? calcFinancials(ore_tutoraggio, tariffa_tutor, tutorRegime, tutorRivalsa, tutorInpsGs, tutorHaPiva)
       : { imponibile: 0, ritenuteIva: 0, netto: 0, ritenuta: 0, iva: 0, inps: 0 }
 
-    const margine = totale_fattura_scuola - fin.netto - finTutor.netto
+    // Margine sul costo reale per l'ente (imponibile + IVA + INPS: la ritenuta è già nell'imponibile).
+    // Nei progetti in subappalto il ricavo del corso è la fattura al partner, non quella alla scuola.
+    const ricavoCorso = is_subappalto ? imponibile_partner : totale_fattura_scuola
+    const margine = ricavoCorso - costoEnte(fin) - costoEnte(finTutor)
 
     return {
       corso_id: c.id as string,

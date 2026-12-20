@@ -4,6 +4,7 @@ import { createAdminClient, checkIsSuperAdmin } from '@/lib/supabase/admin'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
 import { calcFinancials } from '@/lib/economia-utils'
+import { fetchAll } from '@/lib/fetch-all'
 import { CorsiCompletatiClient } from './CorsiCompletatiClient'
 
 export interface CorsoEconRow {
@@ -56,21 +57,32 @@ export default async function CorsiCompletatiPage() {
   const admin = createAdminClient()
 
   const [
-    { data: corsiRaw },
-    { data: sessioniRaw },
+    corsiRaw,
+    sessioniRaw,
     { data: progettiRaw },
     { data: finanziamentiRaw },
     { data: profilesRaw },
   ] = await Promise.all([
-    admin.from('corsi').select('id, project_id, title, tipo, ore_totali, formatore_id, calendario_confermato, tariffa_oraria').order('created_at', { ascending: false }),
-    admin.from('sessioni').select('corso_id, ore, data, completata'),
+    fetchAll((from, to) =>
+      admin.from('corsi')
+        .select('id, project_id, title, tipo, ore_totali, formatore_id, calendario_confermato, tariffa_oraria')
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to)
+    ),
+    fetchAll((from, to) =>
+      admin.from('sessioni')
+        .select('id, corso_id, ore, data, completata')
+        .order('id')
+        .range(from, to)
+    ),
     admin.from('progetti').select('id, school_name, finanziamento_id'),
     admin.from('finanziamenti').select('id, nome').eq('attivo', true),
     admin.from('profiles').select('id, nome, tariffa_oraria_formatore, regime_fiscale, rivalsa_iva').in('role', ['formatore', 'admin', 'super_admin']),
   ])
 
-  const corsi = corsiRaw || []
-  const sessioni = sessioniRaw || []
+  const corsi = corsiRaw
+  const sessioni = sessioniRaw
   const progetti = progettiRaw || []
   const finanziamenti = finanziamentiRaw || []
   const profiles = profilesRaw || []
