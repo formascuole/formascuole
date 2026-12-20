@@ -114,6 +114,7 @@ const adminNav: NavEntry[] = [
     items: [
       { href: '/economia/estratti-conto', label: 'Estratti conto' },
       { href: '/economia/corsi-completati', label: 'Corsi completati' },
+      { href: '/economia/progetti-completati', label: 'Progetti completati' },
       { href: '/economia/documenti-contabili', label: 'Documenti contabili' },
       { href: '/economia/lettere-incarico', label: 'Lettere d\'incarico' },
       { href: '/partners', label: 'Partner' },
