@@ -51,6 +51,8 @@ export interface CorsoProgettoRow {
   imponibile_subappalto: number
   /** Segnalazioni su dati mancanti che rendono il calcolo incompleto */
   dati_mancanti: string[]
+  /** Ore al 100% ma il formatore non ha premuto «Corso completato» */
+  non_dichiarato: boolean
 }
 
 export interface ProgettoCompletatoRow {

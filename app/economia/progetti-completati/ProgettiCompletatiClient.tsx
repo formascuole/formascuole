@@ -62,14 +62,14 @@ async function esporta(rows: ProgettoCompletatoRow[], suffix: string) {
     'Formatore - imponibile', 'Formatore - IVA', 'Formatore - INPS', 'Formatore - totale', 'Formatore - ritenuta (inclusa)',
     'Tutor', 'Regime tutor', 'Ore tutor', 'Tariffa tutor',
     'Tutor - imponibile', 'Tutor - IVA', 'Tutor - INPS', 'Tutor - totale', 'Tutor - ritenuta (inclusa)',
-    'Fatturato scuola', 'Fatturato partner (subappalto)', 'Dati mancanti',
+    'Fatturato scuola', 'Fatturato partner (subappalto)', 'Completamento dichiarato dal formatore', 'Dati mancanti',
   ]
   const dataC = rows.flatMap(p => p.corsi.map(c => [
     p.school_name, c.title, c.tipo, c.formatore_nome, REGIME_LABELS[c.regime], c.ore, c.tariffa ?? '',
     c.costo_formatore.imponibile, c.costo_formatore.iva, c.costo_formatore.inps, c.costo_formatore.totale, c.costo_formatore.ritenuta,
     c.tutor_nome ?? '', c.regime_tutor ? REGIME_LABELS[c.regime_tutor] : '', c.ore_tutor, c.tariffa_tutor ?? '',
     c.costo_tutor.imponibile, c.costo_tutor.iva, c.costo_tutor.inps, c.costo_tutor.totale, c.costo_tutor.ritenuta,
-    c.fatturato_scuola, c.imponibile_subappalto, c.dati_mancanti.join(', '),
+    c.fatturato_scuola, c.imponibile_subappalto, c.non_dichiarato ? 'No' : 'Sì', c.dati_mancanti.join(', '),
   ]))
   const wb = XLSX.utils.book_new()
   const wsP = XLSX.utils.aoa_to_sheet([headersP, ...dataP])
@@ -170,7 +170,7 @@ export function ProgettiCompletatiClient({ progetti, finanziamenti, partners }: 
           <p className="text-sm text-gray-500 mt-1">
             {filtered.length} progett{filtered.length === 1 ? 'o' : 'i'}
             {hasFilters && <span className="ml-1 text-[#d64b55]">(filtrati)</span>}
-            <span className="ml-2 text-gray-400">· solo progetti con stato «Completato»; contano i corsi dichiarati completati</span>
+            <span className="ml-2 text-gray-400">· solo progetti con stato «Completato»; contano i corsi dichiarati completati o con ore al 100%</span>
           </p>
         </div>
         <button
@@ -388,6 +388,7 @@ export function ProgettiCompletatiClient({ progetti, finanziamenti, partners }: 
                                     <tr>
                                       <td className="px-3 py-2 text-gray-800 max-w-[260px]">
                                         <div className="truncate font-medium">{c.title}</div>
+                                        {c.non_dichiarato && <div className="text-gray-400">ore al 100%, completamento non dichiarato dal formatore</div>}
                                         {c.dati_mancanti.length > 0 && <div className="text-amber-600">⚠ manca: {c.dati_mancanti.join(', ')}</div>}
                                       </td>
                                       <td className="px-3 py-2 text-gray-600">

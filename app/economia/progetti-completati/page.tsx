@@ -34,6 +34,7 @@ type CorsoRaw = {
   tipo: string
   formatore_id: string | null
   tutor_id: string | null
+  ore_totali: number | null
   corso_completato: boolean | null
   corso_completato_at: string | null
   tariffa_oraria: number | null
@@ -61,7 +62,7 @@ export default async function ProgettiCompletatiPage() {
     await Promise.all([
       fetchAll<CorsoRaw>((from, to) =>
         admin.from('corsi')
-          .select('id, project_id, title, tipo, formatore_id, tutor_id, corso_completato, corso_completato_at, tariffa_oraria, tariffa_oraria_tutor, ore_tutoraggio')
+          .select('id, project_id, title, tipo, ore_totali, formatore_id, tutor_id, corso_completato, corso_completato_at, tariffa_oraria, tariffa_oraria_tutor, ore_tutoraggio')
           .order('id')
           .range(from, to)
       ),
@@ -108,8 +109,14 @@ export default async function ProgettiCompletatiPage() {
   const righe: ProgettoCompletatoRow[] = (progettiRaw ?? []).map(p => {
     const pid = p.id as string
     const tuttiICorsi = corsiByProgetto.get(pid) ?? []
-    // Stessa regola di Estratti conto: contano i corsi dichiarati completati e con formatore
-    const corsiContati = tuttiICorsi.filter(c => c.corso_completato && c.formatore_id)
+    // Contano i corsi con formatore dichiarati completati oppure con ore erogate al 100%
+    // (il formatore può aver dimenticato di premere «Corso completato»)
+    const corsiContati = tuttiICorsi.filter(c => {
+      if (!c.formatore_id) return false
+      if (c.corso_completato) return true
+      const oreTot = Number(c.ore_totali ?? 0)
+      return oreTot > 0 && (oreByCorso.get(c.id)?.ore ?? 0) >= oreTot
+    })
 
     const finId = (p.finanziamento_id as string | null) ?? null
     const fin = finId ? finMap.get(finId) : undefined
@@ -175,6 +182,7 @@ export default async function ProgettiCompletatiPage() {
         fatturato_scuola,
         imponibile_subappalto,
         dati_mancanti,
+        non_dichiarato: !c.corso_completato,
       }
     })
 
