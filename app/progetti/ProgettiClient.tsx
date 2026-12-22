@@ -55,6 +55,7 @@ export function ProgettiClient({ progetti, finanziamenti, partners, inAttesaProj
   const [search, setSearch] = useState('')
   const [filterFinId, setFilterFinId] = useState('')
   const [filterSubappalto, setFilterSubappalto] = useState(false)
+  const [filterStatus, setFilterStatus] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -101,6 +102,9 @@ export function ProgettiClient({ progetti, finanziamenti, partners, inAttesaProj
     if (filterSubappalto) {
       list = list.filter(p => (p as ProgettoConStats & { is_subappalto?: boolean | null }).is_subappalto === true)
     }
+    if (filterStatus) {
+      list = list.filter(p => p.status === filterStatus)
+    }
     if (!search.trim()) return list
     const q = search.toLowerCase()
     return list.filter(p =>
@@ -110,7 +114,7 @@ export function ProgettiClient({ progetti, finanziamenti, partners, inAttesaProj
       (p.anno_scolastico || '').includes(q) ||
       p.ref_name.toLowerCase().includes(q)
     )
-  }, [progetti, search, filterFinId, filterSubappalto, inAttesaSet])
+  }, [progetti, search, filterFinId, filterSubappalto, filterStatus, inAttesaSet])
 
   const toggleSelect = (id: string) => setSelectedIds((prev: Set<string>) => {
     const next = new Set(prev)
@@ -264,6 +268,17 @@ export function ProgettiClient({ progetti, finanziamenti, partners, inAttesaProj
             ))}
           </select>
         )}
+        <select
+          value={filterStatus}
+          onChange={e => setFilterStatus(e.target.value)}
+          className="text-sm border border-gray-200 rounded-[7px] px-3 py-2 bg-white focus:outline-none focus:border-[#d64b55] transition-colors"
+        >
+          <option value="">Tutti gli stati</option>
+          <option value="active">Attivo</option>
+          <option value="pending">In attesa</option>
+          <option value="completed">Completato</option>
+          <option value="cancelled">Annullato</option>
+        </select>
         <label className="flex items-center gap-2 cursor-pointer select-none">
           <div
             onClick={() => setFilterSubappalto(v => !v)}
@@ -273,7 +288,7 @@ export function ProgettiClient({ progetti, finanziamenti, partners, inAttesaProj
           </div>
           <span className="text-sm text-gray-600">Solo subappalto</span>
         </label>
-        {(search || filterFinId || filterSubappalto) && (
+        {(search || filterFinId || filterSubappalto || filterStatus) && (
           <span className="text-xs text-gray-400">{filtered.length} risultat{filtered.length === 1 ? 'o' : 'i'}</span>
         )}
       </div>
@@ -285,7 +300,7 @@ export function ProgettiClient({ progetti, finanziamenti, partners, inAttesaProj
             <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" stroke="currentColor" strokeWidth="1.5"/>
           </svg>
           <p className="text-sm">Nessun progetto trovato</p>
-          {(search || filterFinId || filterSubappalto) && <p className="text-xs mt-1">Prova a modificare i filtri</p>}
+          {(search || filterFinId || filterSubappalto || filterStatus) && <p className="text-xs mt-1">Prova a modificare i filtri</p>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

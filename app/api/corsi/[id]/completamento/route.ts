@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendEmail, generateCompletamentoFormatoreEmail } from '@/lib/email'
+import { completaProgettoSeTuttiICorsiSonoCompletati } from '@/lib/progetto-completamento'
 
 const PIANIFICAZIONE_EMAIL = 'pianificazione@formascuole.it'
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://formascuole.vercel.app'
@@ -122,6 +123,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500 })
 
+  // Se era l'ultimo corso da completare, il progetto passa da «Attivo» a «Completato».
+  // Un errore qui non deve mai far fallire la dichiarazione del formatore.
+  let progettoCompletato = false
+  try {
+    progettoCompletato = await completaProgettoSeTuttiICorsiSonoCompletati(admin, corso.project_id as string)
+  } catch (e) {
+    console.error('PROGETTO NON AGGIORNATO A COMPLETATO', corso.project_id, e)
+  }
+
   // Build emails
   const emailParams = {
     formatore_nome: formatoreProfile.nome as string,
@@ -148,7 +158,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 Periodo: ${dataPrima} — ${dataUltima}
 Ore erogate: ${oreErogate}h${finanziamento ? `\nLinea finanziamento: ${finanziamento}` : ''}
 
-Scheda corso: ${corsoUrl}`
+Scheda corso: ${corsoUrl}${progettoCompletato ? '\n\nTutti i corsi del progetto sono completati: il progetto è passato allo stato Completato.' : ''}`
 
   const isPIva = emailParams.regime_fiscale === 'forfettario' || emailParams.regime_fiscale === 'ordinario'
   const formatoreDashUrl = isPIva ? `${APP_URL}/formatore/crediti` : `${APP_URL}/formatore/notule`
