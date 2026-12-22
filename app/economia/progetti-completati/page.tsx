@@ -8,6 +8,7 @@ import { calcFinancials, calcCommissionePartner, type RegimeFiscale } from '@/li
 import {
   COSTO_VUOTO,
   costoRigaDa,
+  oreTutoraggioEffettive,
   sommaCosti,
   type CorsoProgettoRow,
   type ProgettoCompletatoRow,
@@ -145,7 +146,7 @@ export default async function ProgettiCompletatiPage() {
 
       // Tutor: solo corsi PF / PF+Lab con tutor assegnato (stessa regola di Estratti conto)
       const hasTutor = !!c.tutor_id && (c.tipo === 'PF' || c.tipo === 'PF+Lab')
-      const oreTutor = hasTutor ? Number(c.ore_tutoraggio ?? 0) : 0
+      const oreTutor = hasTutor ? oreTutoraggioEffettive(c.ore_tutoraggio, c.ore_totali) : 0
       const regimeTutor = hasTutor ? ((tutor?.regime_fiscale ?? 'notula') as RegimeFiscale) : null
       const tariffaTutor = hasTutor ? (c.tariffa_oraria_tutor ?? tutor?.tariffa_oraria_tutor ?? null) : null
       if (hasTutor && oreTutor > 0 && tariffaTutor == null) dati_mancanti.push('tariffa tutor')
@@ -161,6 +162,7 @@ export default async function ProgettiCompletatiPage() {
         if (tariffaSubF === 0 && agg.ore > 0) dati_mancanti.push('tariffa subappalto')
       } else {
         if (agg.ore > 0 && tariffaScuolaF == null) dati_mancanti.push('tariffa scuola')
+        if (oreTutor > 0 && tariffaScuolaT == null) dati_mancanti.push('tariffa tutor scuola')
         fatturato_scuola = (tariffaScuolaF != null ? agg.ore * tariffaScuolaF : 0)
           + (tariffaScuolaT != null ? oreTutor * tariffaScuolaT : 0)
       }

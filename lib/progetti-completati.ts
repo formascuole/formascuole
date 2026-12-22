@@ -9,6 +9,16 @@ export function costoEnte(f: Pick<Financials, 'imponibile' | 'iva' | 'inps'>): n
   return f.imponibile + f.iva + f.inps
 }
 
+/**
+ * Ore di tutoraggio da considerare per un corso con tutor assegnato.
+ * Se il campo ore_tutoraggio non è compilato si usano le ore totali del corso:
+ * è la stessa regola con cui si generano le lettere di incarico del tutor.
+ */
+export function oreTutoraggioEffettive(oreTutoraggio: unknown, oreTotali: unknown): number {
+  const ore = Number(oreTutoraggio)
+  return ore > 0 ? ore : Number(oreTotali) || 0
+}
+
 export interface CostoRiga {
   imponibile: number
   iva: number

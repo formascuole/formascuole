@@ -4,7 +4,7 @@ import { createAdminClient, checkIsSuperAdmin } from '@/lib/supabase/admin'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
 import { calcFinancials, type RegimeFiscale } from '@/lib/economia-utils'
-import { costoEnte } from '@/lib/progetti-completati'
+import { costoEnte, oreTutoraggioEffettive } from '@/lib/progetti-completati'
 import { fetchAll } from '@/lib/fetch-all'
 import { EstrattiContoClient } from './EstrattiContoClient'
 
@@ -92,7 +92,7 @@ export default async function EstrattiContoPage() {
     admin.from('profiles').select('id, nome, tariffa_oraria_formatore, tariffa_oraria_tutor, regime_fiscale, rivalsa_iva, ha_partita_iva, inps_gestione_separata'),
     fetchAll((from, to) =>
       admin.from('corsi')
-        .select('id, project_id, title, tipo, formatore_id, tutor_id, tutor_previsto, corso_completato, corso_completato_at, tariffa_oraria, tariffa_oraria_tutor, ore_tutoraggio, notula_id')
+        .select('id, project_id, title, tipo, ore_totali, formatore_id, tutor_id, tutor_previsto, corso_completato, corso_completato_at, tariffa_oraria, tariffa_oraria_tutor, ore_tutoraggio, notula_id')
         .eq('corso_completato', true)
         .not('formatore_id', 'is', null)
         .order('id')
@@ -163,7 +163,8 @@ export default async function EstrattiContoPage() {
     const tutorInpsGs = !!(tutorData?.inps_gestione_separata)
     const tariffaTutorProfile = (tutorData?.tariffa_oraria_tutor as number | null) ?? null
     const tariffa_tutor = hasTutor ? ((c.tariffa_oraria_tutor as number | null) ?? tariffaTutorProfile) : null
-    const ore_tutoraggio = hasTutor ? (Number(c.ore_tutoraggio) || 0) : 0
+    // Se ore_tutoraggio non è compilato valgono le ore del corso (come nelle lettere di incarico)
+    const ore_tutoraggio = hasTutor ? oreTutoraggioEffettive(c.ore_tutoraggio, c.ore_totali) : 0
 
     // Fatturazione scuola
     const tariffa_scuola_formatore = finanziamento ? (finanziamento.tariffa_formatore_ora as number | null) : null
