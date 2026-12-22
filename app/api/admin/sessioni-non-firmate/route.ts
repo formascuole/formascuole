@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { fetchAll } from '@/lib/fetch-all'
 
 // GET /api/admin/sessioni-non-firmate
 // Restituisce le sessioni passate non firmate (completata = false/null)
@@ -18,7 +19,10 @@ export async function GET(_request: NextRequest) {
   const today = new Date().toISOString().slice(0, 10)
   const admin = createAdminClient()
 
-  const { data, error } = await admin
+  let data: Record<string, unknown>[] = []
+  let error: { message: string } | null = null
+  try {
+    data = await fetchAll<Record<string, unknown>>((from, to) => admin
     .from('sessioni')
     .select(`
       id, data, ora_inizio, ore,
@@ -31,6 +35,9 @@ export async function GET(_request: NextRequest) {
     .lt('data', today)
     .or('completata.is.null,completata.eq.false')
     .order('data', { ascending: true })
+    .order('id')
+    .range(from, to))
+  } catch (e) { error = { message: e instanceof Error ? e.message : String(e) } }
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 

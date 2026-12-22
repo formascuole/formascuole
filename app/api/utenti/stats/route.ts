@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { fetchAll } from '@/lib/fetch-all'
 
 export interface UtenteStats {
   n_corsi_formatore: number
@@ -35,10 +36,18 @@ export async function GET() {
   const { data: cancelledProgetti } = await admin.from('progetti').select('id').eq('status', 'cancelled')
   const cancelledIds = new Set((cancelledProgetti || []).map(p => p.id as string))
 
-  const [{ data: corsiAll, error: corsiError }, { data: sessioni, error: sessioniError }] = await Promise.all([
-    admin.from('corsi').select('id, formatore_id, tutor_id, ore_totali, stato_assegnazione, project_id'),
-    admin.from('sessioni').select('corso_id, ore, completata'),
-  ])
+  let corsiAll: Awaited<ReturnType<typeof fetchAll<{ id: string; formatore_id: string | null; tutor_id: string | null; ore_totali: number | null; stato_assegnazione: string | null; project_id: string }>>> = []
+  let sessioni: { corso_id: string; ore: number | string; completata: boolean | null }[] = []
+  let corsiError: { message: string } | null = null
+  let sessioniError: { message: string } | null = null
+  try {
+    corsiAll = await fetchAll((from, to) =>
+      admin.from('corsi').select('id, formatore_id, tutor_id, ore_totali, stato_assegnazione, project_id').order('id').range(from, to))
+  } catch (e) { corsiError = { message: e instanceof Error ? e.message : String(e) } }
+  try {
+    sessioni = await fetchAll((from, to) =>
+      admin.from('sessioni').select('corso_id, ore, completata').order('id').range(from, to))
+  } catch (e) { sessioniError = { message: e instanceof Error ? e.message : String(e) } }
   const corsi = (corsiAll || []).filter(c => !cancelledIds.has(c.project_id as string))
 
   if (corsiError) return NextResponse.json({ error: corsiError.message }, { status: 500 })

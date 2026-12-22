@@ -4,6 +4,7 @@ import { checkIsSuperAdmin, createAdminClient } from '@/lib/supabase/admin'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
 import { MapClient } from './MapClient'
+import { fetchAll } from '@/lib/fetch-all'
 import type { ProgettoConStats, Profile, Finanziamento } from '@/lib/types'
 
 export default async function MappaPage() {
@@ -37,10 +38,14 @@ export default async function MappaPage() {
     ])
 
   // Count corsi per formatore for the popup
-  const { data: corsiStats } = await admin
-    .from('corsi')
-    .select('formatore_id')
-    .not('formatore_id', 'is', null)
+  const corsiStats = await fetchAll((from, to) =>
+    admin
+      .from('corsi')
+      .select('formatore_id')
+      .not('formatore_id', 'is', null)
+      .order('id')
+      .range(from, to)
+  )
 
   const corsiPerFormatore: Record<string, number> = {}
   for (const c of corsiStats ?? []) {
