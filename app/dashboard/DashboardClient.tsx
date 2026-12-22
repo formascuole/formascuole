@@ -105,6 +105,11 @@ export function DashboardClient({
   const oreTotaliAssegnate = corsiAssegnati.reduce((s, c) => s + c.ore_totali, 0)
   const oreFormazione = filteredCorsi.reduce((s, c) => s + Number(c.ore_totali), 0)
   const oreDaAssegnare = oreFormazione - oreTotaliAssegnate
+  // Da erogare: per corso, senza andare in negativo se le ore erogate superano quelle previste
+  const oreDaErogare = filteredCorsi.reduce(
+    (s, c) => s + Math.max(0, Number(c.ore_totali) - (oreCompletatePerCorso[c.id] ?? 0)),
+    0,
+  )
   const orePianificateAssegnate = corsiAssegnati.reduce((s, c) => s + (orePianificatePerCorso[c.id] ?? 0), 0)
   const oreErogateAssegnate = corsiAssegnati.reduce((s, c) => s + (oreCompletatePerCorso[c.id] ?? 0), 0)
 
@@ -260,6 +265,8 @@ export function DashboardClient({
             <div className="flex flex-col gap-0.5 mt-0.5">
               <span className="text-green-600">✅ Assegnate: {oreTotaliAssegnate}h</span>
               <span className="text-red-500">🔴 Da assegnare: {oreDaAssegnare}h</span>
+              <span className="text-blue-600">🟢 Erogate: {oreErogate}h</span>
+              <span className="text-amber-600">🟡 Da erogare: {oreDaErogare}h</span>
             </div>
           }
           icon={<svg width="20" height="20" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><path d="M12 7v5l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>}
