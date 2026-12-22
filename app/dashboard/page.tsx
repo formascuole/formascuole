@@ -5,6 +5,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ProgettoConStats } from '@/lib/types'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
 import { DashboardClient, type DashCorso } from './DashboardClient'
+import { fetchAll } from '@/lib/fetch-all'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -26,16 +27,27 @@ export default async function DashboardPage() {
 
   const [
     { data: progettiRaw },
-    { data: corsiRaw },
-    { data: sessioniRaw },
+    corsiRaw,
+    sessioniRaw,
     { data: finanziamentiRaw },
     notifiche,
     privacyCountResult,
     sessioniNonFirmateResult,
   ] = await Promise.all([
     admin.from('progetti_con_stats').select('*').order('created_at', { ascending: false }),
-    admin.from('corsi').select('id, project_id, formatore_id, tutor_previsto, ore_tutoraggio, ore_totali, calendario_inviato_at, calendario_confermato, stato_assegnazione, accettazione_risposta_at, finanziamento_id'),
-    admin.from('sessioni').select('corso_id, ore, completata'),
+    // Lettura a blocchi: PostgREST tronca in silenzio a 1000 righe e falsava le ore erogate
+    fetchAll((from, to) =>
+      admin.from('corsi')
+        .select('id, project_id, formatore_id, tutor_previsto, ore_tutoraggio, ore_totali, calendario_inviato_at, calendario_confermato, stato_assegnazione, accettazione_risposta_at, finanziamento_id')
+        .order('id')
+        .range(from, to)
+    ),
+    fetchAll((from, to) =>
+      admin.from('sessioni')
+        .select('corso_id, ore, completata')
+        .order('id')
+        .range(from, to)
+    ),
     admin.from('finanziamenti').select('id, nome').eq('attivo', true).order('nome'),
     getUnreadNotificheCount(supabase, user.id),
     isSuperAdmin

@@ -4,6 +4,7 @@ import { createAdminClient, checkIsSuperAdmin } from '@/lib/supabase/admin'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { StatisticheClient } from './StatisticheClient'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
+import { fetchAll } from '@/lib/fetch-all'
 
 export interface FinanziamentoStats {
   id: string
@@ -79,15 +80,25 @@ export default async function StatistichePage() {
 
   const [
     { data: progetti },
-    { data: corsi },
-    { data: allSessioni },
+    corsi,
+    allSessioni,
     { data: finanziamenti },
     { data: progettiBase },
     { data: rifiutiLog },
   ] = await Promise.all([
     admin.from('progetti_con_stats').select('*'),
-    admin.from('corsi').select('id, project_id, tipo, ore_totali, formatore_id, stato_assegnazione, accettazione_risposta_at'),
-    admin.from('sessioni').select('corso_id, ore, completata, data'),
+    fetchAll((from, to) =>
+      admin.from('corsi')
+        .select('id, project_id, tipo, ore_totali, formatore_id, stato_assegnazione, accettazione_risposta_at')
+        .order('id')
+        .range(from, to)
+    ),
+    fetchAll((from, to) =>
+      admin.from('sessioni')
+        .select('corso_id, ore, completata, data')
+        .order('id')
+        .range(from, to)
+    ),
     admin.from('finanziamenti').select('id, nome').eq('attivo', true),
     admin.from('progetti').select('id, finanziamento_id'),
     admin.from('solleciti_log').select('corso_id, formatore_id').eq('tipo', 'assegnazione'),
