@@ -27,13 +27,18 @@ export async function PATCH(
   // Fetch tutor's default tariffa AND current corso's tariffa to avoid overwriting
   let tariffaTutor: number | null = null
   let tariffaTutorGiaImpostata = false
+  let oreTutorDefault: number | null = null
   if (tutor_id) {
     const [{ data: tp }, { data: currentCorso }] = await Promise.all([
       adminClient.from('profiles').select('nome, tariffa_oraria_tutor').eq('id', tutor_id).single(),
-      adminClient.from('corsi').select('tariffa_oraria_tutor').eq('id', id).single(),
+      adminClient.from('corsi').select('tariffa_oraria_tutor, ore_totali, ore_tutoraggio').eq('id', id).single(),
     ])
     tariffaTutor = tp?.tariffa_oraria_tutor != null ? Number(tp.tariffa_oraria_tutor) : null
     tariffaTutorGiaImpostata = currentCorso?.tariffa_oraria_tutor != null
+    // Ore di tutoraggio: se non indicate valgono le ore del corso
+    if (!(Number(currentCorso?.ore_tutoraggio) > 0) && Number(currentCorso?.ore_totali) > 0) {
+      oreTutorDefault = Number(currentCorso?.ore_totali)
+    }
     // Block assignment if tariffa is missing
     if (!tariffaTutor || tariffaTutor <= 0) {
       return NextResponse.json({
@@ -49,6 +54,9 @@ export async function PATCH(
     .from('corsi')
     .update({
       tutor_id: tutor_id || null,
+      // Un corso con tutor assegnato è un corso con tutor previsto
+      ...(tutor_id ? { tutor_previsto: true } : {}),
+      ...(tutor_id && oreTutorDefault != null ? { ore_tutoraggio: oreTutorDefault } : {}),
       // Only pre-fill from profile if corso doesn't already have a custom rate
       ...(tutor_id && tariffaTutor != null && !tariffaTutorGiaImpostata ? { tariffa_oraria_tutor: tariffaTutor } : {}),
     })

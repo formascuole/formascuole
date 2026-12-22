@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient, checkIsSuperAdmin } from '@/lib/supabase/admin'
 import { generateLetteraIncaricoTutorPdf } from '@/lib/generate-lettera-incarico-pdf'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 export async function POST(_req: NextRequest) {
   const supabase = await createClient()
@@ -99,9 +100,7 @@ export async function POST(_req: NextRequest) {
               ? Number(tutor.tariffa_oraria_tutor)
               : (corso.tariffa_oraria_tutor != null ? Number(corso.tariffa_oraria_tutor) : null)
             // Fallback a ore_totali se ore_tutoraggio non è valorizzato
-            const oreTutoraggio = Number(corso.ore_tutoraggio) > 0
-              ? Number(corso.ore_tutoraggio)
-              : Number((corso as any).ore_totali || 0)
+            const oreTutoraggio = oreTutoraggioEffettive(corso.ore_tutoraggio, (corso as any).ore_totali)
             const compenso_stimato = tariffaTutor != null && oreTutoraggio > 0
               ? +(oreTutoraggio * tariffaTutor).toFixed(2)
               : null

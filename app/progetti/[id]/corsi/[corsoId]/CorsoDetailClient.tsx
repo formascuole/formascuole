@@ -18,6 +18,7 @@ import { QuestionariBlock } from '@/components/ui/QuestionariBlock'
 import { QuestionarioModal, buildQuestionarioUrl } from '@/components/ui/QuestionarioModal'
 import { TagsSection } from '@/components/ui/TagsSection'
 import { ModalitaIcon } from '@/components/ui/ModalitaIcon'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 interface CorsoDetailClientProps {
   corso: CorsoConOre & { formatore?: Profile; tutor?: Profile; referente?: Referente }
@@ -478,6 +479,7 @@ export function CorsoDetailClient({
     ore_presenza: corso.ore_presenza != null ? String(corso.ore_presenza) : '',
     ore_online: corso.ore_online != null ? String(corso.ore_online) : '',
     tutor_previsto: corso.tutor_previsto ?? false,
+    ore_tutoraggio: corso.ore_tutoraggio != null ? String(corso.ore_tutoraggio) : '',
   })
   const [savingCorsoEdit, setSavingCorsoEdit] = useState(false)
 
@@ -1503,6 +1505,10 @@ export function CorsoDetailClient({
           ore_presenza: (corsoEditForm.modalita === 'ibrido' || corsoEditForm.modalita === 'residenziale') ? (Number(corsoEditForm.ore_presenza) || null) : null,
           ore_online: (corsoEditForm.modalita === 'ibrido' || corsoEditForm.modalita === 'residenziale') ? (Number(corsoEditForm.ore_online) || null) : null,
           tutor_previsto: corsoEditForm.tutor_previsto,
+          // Vuoto = ore del corso (default); non inviato se il tutor non è previsto
+          ore_tutoraggio: corsoEditForm.tutor_previsto
+            ? (corsoEditForm.ore_tutoraggio === '' ? null : Number(corsoEditForm.ore_tutoraggio))
+            : undefined,
         }),
       })
       if (res.ok) {
@@ -1530,7 +1536,7 @@ export function CorsoDetailClient({
     : undefined
 
   // Ore tutor (proporzionale al completamento delle sessioni)
-  const oreTutoraggio = Number(corso.ore_tutoraggio || 0)
+  const oreTutoraggio = corso.tutor_previsto || corso.tutor ? oreTutoraggioEffettive(corso.ore_tutoraggio, corso.ore_totali) : 0
   const oreTotaliNum = Number(corso.ore_totali)
   const oreTutorPianificate = oreTotaliNum > 0 && oreTutoraggio > 0
     ? Math.round(oreTutoraggio * (orePianificate / oreTotaliNum))
@@ -1648,6 +1654,7 @@ export function CorsoDetailClient({
                     ore_presenza: corso.ore_presenza != null ? String(corso.ore_presenza) : '',
                     ore_online: corso.ore_online != null ? String(corso.ore_online) : '',
                     tutor_previsto: corso.tutor_previsto ?? false,
+                    ore_tutoraggio: corso.ore_tutoraggio != null ? String(corso.ore_tutoraggio) : '',
                   })
                   setCorsoEditOpen(true)
                 }}
@@ -2109,7 +2116,7 @@ export function CorsoDetailClient({
       )}
 
       {/* Ore tutor section */}
-      {corso.tutor_previsto && corso.tutor && oreTutoraggio > 0 && (
+      {corso.tutor && oreTutoraggio > 0 && (
         <div className="bg-white rounded-xl p-6 mb-4" style={{ border: '0.5px solid #e5e5e5' }}>
           <h2 className="font-semibold text-gray-900 mb-4">Ore tutoraggio</h2>
           <div className="grid grid-cols-4 gap-4">
@@ -2820,7 +2827,7 @@ export function CorsoDetailClient({
               <div className="flex items-center justify-between py-2 border-b border-gray-50">
                 <div>
                   <div className="text-sm font-medium text-gray-700">
-                    {(corso.tipo === 'PF' || corso.tipo === 'PF+Lab') && corso.tutor_previsto ? 'Tariffa formatore' : 'Tariffa oraria'}
+                    {corso.tutor_previsto ? 'Tariffa formatore' : 'Tariffa oraria'}
                   </div>
                   <div className="text-sm text-gray-600 mt-0.5">
                     {(() => {
@@ -2905,8 +2912,8 @@ export function CorsoDetailClient({
               })()}
             </div>
 
-            {/* Tariffa tutor — solo per corsi PF con tutor previsto */}
-            {(corso.tipo === 'PF' || corso.tipo === 'PF+Lab') && corso.tutor_previsto && (
+            {/* Tariffa tutor — per ogni corso con tutor previsto */}
+            {corso.tutor_previsto && (
               <div>
                 <div className="flex items-center justify-between py-2 border-b border-gray-50">
                   <div>
@@ -3672,6 +3679,16 @@ export function CorsoDetailClient({
               />
               <span className="text-sm text-gray-700">Tutor previsto</span>
             </label>
+          )}
+          {corsoEditForm.tutor_previsto && (
+            <Input
+              label="Ore tutoraggio"
+              type="number"
+              min={0}
+              value={corsoEditForm.ore_tutoraggio}
+              onChange={e => setCorsoEditForm(f => ({ ...f, ore_tutoraggio: e.target.value }))}
+              placeholder="Vuoto = ore del corso"
+            />
           )}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Note</label>

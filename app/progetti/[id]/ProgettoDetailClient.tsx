@@ -19,6 +19,7 @@ import { Select } from '@/components/ui/Select'
 import { Avatar } from '@/components/ui/Avatar'
 import { formatDate, telHref } from '@/lib/utils'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 interface ProgettoDetailClientProps {
   progetto: ProgettoConStats
@@ -1461,8 +1462,8 @@ export function ProgettoDetailClient({
           let imponibilePotF = 0
           let imponibilePotT = 0
           for (const c of corsi) {
-            const hasRealTutor = (c.tipo === 'PF' || c.tipo === 'PF+Lab') && !!c.tutor_id
-            const oreTutor = hasRealTutor ? Number((c as CorsoConOre & { ore_tutoraggio?: number }).ore_tutoraggio ?? 0) : 0
+            const hasRealTutor = !!c.tutor_id
+            const oreTutor = hasRealTutor ? oreTutoraggioEffettive((c as CorsoConOre & { ore_tutoraggio?: number }).ore_tutoraggio, c.ore_totali) : 0
             if (c.corso_completato) {
               const oreErogate = oreErogatePerCorso[c.id] ?? 0
               imponibileAttualeF += tariffaSubF > 0 ? oreErogate * tariffaSubF : 0
@@ -1531,8 +1532,8 @@ export function ProgettoDetailClient({
         for (const c of corsi) {
           const oreTotali = Number(c.ore_totali ?? 0)
           const oreErogate = oreErogatePerCorso[c.id] ?? 0
-          const hasRealTutor = (c.tipo === 'PF' || c.tipo === 'PF+Lab') && !!c.tutor_id
-          const oreTutor = hasRealTutor ? Number((c as CorsoConOre & { ore_tutoraggio?: number }).ore_tutoraggio ?? 0) : 0
+          const hasRealTutor = !!c.tutor_id
+          const oreTutor = hasRealTutor ? oreTutoraggioEffettive((c as CorsoConOre & { ore_tutoraggio?: number }).ore_tutoraggio, c.ore_totali) : 0
           fatturatoCorsiFull += oreTotali * tariffaF + oreTutor * tariffaT
           if (c.corso_completato) {
             fatturatoCorsiAttuali += oreErogate * tariffaF + oreTutor * tariffaT

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendEmail, generateCompletamentoFormatoreEmail } from '@/lib/email'
 import { completaProgettoSeTuttiICorsiSonoCompletati } from '@/lib/progetto-completamento'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 const PIANIFICAZIONE_EMAIL = 'pianificazione@formascuole.it'
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://formascuole.vercel.app'
@@ -95,7 +96,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   }
 
   // Compute ore tutoraggio erogate (proportional to formazione erogate)
-  const oreTutoraggio = Number(corso.ore_tutoraggio || 0)
+  const oreTutoraggio = corso.tutor_id ? oreTutoraggioEffettive(corso.ore_tutoraggio, corso.ore_totali) : 0
   const oreTotaliNum = Number(corso.ore_totali)
   const oreTutorErogate = oreTotaliNum > 0 && oreTutoraggio > 0
     ? Math.round(oreTutoraggio * (oreErogate / oreTotaliNum))

@@ -5,6 +5,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { getUnreadNotificheCount } from '@/lib/notifiche-utils'
 import { calcCommissionePartner } from '@/lib/economia-utils'
 import { PartnersClient } from './PartnersClient'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 export interface PartnerProgettoDato {
   id: string
@@ -60,7 +61,7 @@ export default async function PartnersPage() {
   // Fetch completed corsi for those projects
   const { data: corsiRaw } = await admin
     .from('corsi')
-    .select('id, project_id, tipo, tutor_id, ore_tutoraggio, tariffa_oraria, tariffa_oraria_tutor')
+    .select('id, project_id, tipo, ore_totali, tutor_id, ore_tutoraggio, tariffa_oraria, tariffa_oraria_tutor')
     .in('project_id', progettiIds.length > 0 ? progettiIds : ['none'])
     .eq('corso_completato', true)
 
@@ -94,8 +95,8 @@ export default async function PartnersPage() {
     const tariffaF = (fin?.tariffa_formatore_ora as number | null) ?? null
     const tariffaT = (fin?.tariffa_tutor_ora as number | null) ?? null
     const oreErogate = orePerCorso.get(c.id as string) ?? 0
-    const hasTutor = !!c.tutor_id && (c.tipo === 'PF' || c.tipo === 'PF+Lab')
-    const oreTutor = hasTutor ? Number(c.ore_tutoraggio ?? 0) : 0
+    const hasTutor = !!c.tutor_id
+    const oreTutor = hasTutor ? oreTutoraggioEffettive(c.ore_tutoraggio, c.ore_totali) : 0
     const importoF = tariffaF != null && oreErogate > 0 ? oreErogate * tariffaF : 0
     const importoT = tariffaT != null && oreTutor > 0 ? oreTutor * tariffaT : 0
     const pid = c.project_id as string

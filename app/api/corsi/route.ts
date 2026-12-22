@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   }
   if (modalita) insertData.modalita = modalita
   if (tutor_previsto && tutor_nome) insertData.tutor_nome = tutor_nome
-  if (tutor_previsto && ore_tutoraggio) insertData.ore_tutoraggio = Number(ore_tutoraggio)
+  if (tutor_previsto) insertData.ore_tutoraggio = Number(ore_tutoraggio) > 0 ? Number(ore_tutoraggio) : Number(ore_totali)
   if (descrizione) insertData.descrizione = descrizione.trim() || null
   if (link_scheda) insertData.link_scheda = link_scheda.trim() || null
   if (edizione) insertData.edizione = edizione.trim() || null

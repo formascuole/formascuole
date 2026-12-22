@@ -155,8 +155,8 @@ export default async function EstrattiContoPage() {
     const tariffaProfile = (profileData?.tariffa_oraria_formatore as number | null) ?? null
     const tariffa = (c.tariffa_oraria as number | null) ?? tariffaProfile
 
-    // Tutor fiscal — tutoring billing only for PF tipo with assigned tutor
-    const hasTutor = !!c.tutor_id && (c.tipo === 'PF' || c.tipo === 'PF+Lab')
+    // Tutor: qualunque corso con tutor assegnato (il tutoraggio, ove previsto, si paga e si fattura sempre)
+    const hasTutor = !!c.tutor_id
     const tutorRegime = ((tutorData?.regime_fiscale ?? 'notula') as RegimeFiscale)
     const tutorRivalsa = !!(tutorData?.rivalsa_iva)
     const tutorHaPiva = !!(tutorData?.ha_partita_iva)

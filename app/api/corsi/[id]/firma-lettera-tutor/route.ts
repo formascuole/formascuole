@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateLetteraIncaricoTutorPdf } from '@/lib/generate-lettera-incarico-pdf'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 export async function POST(
   request: NextRequest,
@@ -16,7 +17,7 @@ export async function POST(
 
   const { data: corso } = await admin
     .from('corsi')
-    .select('id, title, project_id, tutor_id, ore_tutoraggio, tariffa_oraria_tutor, lettera_tutor_url, finanziamento_id')
+    .select('id, title, project_id, tutor_id, ore_totali, ore_tutoraggio, tariffa_oraria_tutor, lettera_tutor_url, finanziamento_id')
     .eq('id', id)
     .single()
   if (!corso) return NextResponse.json({ error: 'Corso non trovato' }, { status: 404 })
@@ -44,7 +45,7 @@ export async function POST(
     const tariffaTutor = corso.tariffa_oraria_tutor != null
       ? Number(corso.tariffa_oraria_tutor)
       : (tutor.tariffa_oraria_tutor != null ? Number(tutor.tariffa_oraria_tutor) : null)
-    const oreTutoraggio = Number(corso.ore_tutoraggio || 0)
+    const oreTutoraggio = oreTutoraggioEffettive(corso.ore_tutoraggio, corso.ore_totali)
     const compensoStimato = tariffaTutor != null && oreTutoraggio > 0 ? +(oreTutoraggio * tariffaTutor).toFixed(2) : null
     const dataFormatted = new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' })
 

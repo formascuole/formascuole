@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateLetteraIncaricoTutorPdf } from '@/lib/generate-lettera-incarico-pdf'
 import { sendLetteraAggiornataEmail } from '@/lib/email'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://formascuole.vercel.app'
 
@@ -50,9 +51,7 @@ export async function POST(
     ? Number(tutor.tariffa_oraria_tutor)
     : (corso.tariffa_oraria_tutor != null ? Number(corso.tariffa_oraria_tutor) : null)
   // Fallback a ore_totali se ore_tutoraggio non è valorizzato
-  const oreTutoraggio = Number(corso.ore_tutoraggio) > 0
-    ? Number(corso.ore_tutoraggio)
-    : Number(corso.ore_totali || 0)
+  const oreTutoraggio = oreTutoraggioEffettive(corso.ore_tutoraggio, corso.ore_totali)
   const compensoStimato = tariffaTutor != null && oreTutoraggio > 0 ? +(oreTutoraggio * tariffaTutor).toFixed(2) : null
 
   const today = new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' })

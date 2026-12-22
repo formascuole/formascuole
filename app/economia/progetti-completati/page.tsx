@@ -144,8 +144,8 @@ export default async function ProgettiCompletatiPage() {
         ? calcFinancials(agg.ore, tariffa, regime, !!formatore?.rivalsa_iva, !!formatore?.inps_gestione_separata, !!formatore?.ha_partita_iva)
         : null
 
-      // Tutor: solo corsi PF / PF+Lab con tutor assegnato (stessa regola di Estratti conto)
-      const hasTutor = !!c.tutor_id && (c.tipo === 'PF' || c.tipo === 'PF+Lab')
+      // Tutor: qualunque corso con tutor assegnato (il tutoraggio, ove previsto, si paga e si fattura sempre)
+      const hasTutor = !!c.tutor_id
       const oreTutor = hasTutor ? oreTutoraggioEffettive(c.ore_tutoraggio, c.ore_totali) : 0
       const regimeTutor = hasTutor ? ((tutor?.regime_fiscale ?? 'notula') as RegimeFiscale) : null
       const tariffaTutor = hasTutor ? (c.tariffa_oraria_tutor ?? tutor?.tariffa_oraria_tutor ?? null) : null

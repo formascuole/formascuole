@@ -53,12 +53,24 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if ('note' in body) updates.note = body.note?.trim() || null
   if ('pre_assegnazione' in body) updates.pre_assegnazione = !!body.pre_assegnazione
   if ('tutor_previsto' in body) updates.tutor_previsto = !!body.tutor_previsto
+  if ('ore_tutoraggio' in body) {
+    const n = body.ore_tutoraggio !== null && body.ore_tutoraggio !== '' ? Math.round(Number(body.ore_tutoraggio)) : null
+    updates.ore_tutoraggio = n != null && !Number.isNaN(n) && n >= 0 ? n : null
+  }
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: 'Nessun campo da aggiornare' }, { status: 400 })
   }
 
   const admin = createAdminClient()
+
+  // Tutor previsto senza ore indicate: di default le ore del tutoraggio sono quelle del corso
+  if (updates.tutor_previsto === true && !(Number(updates.ore_tutoraggio) > 0)) {
+    const { data: att } = await admin.from('corsi').select('ore_totali, ore_tutoraggio').eq('id', id).single()
+    const giaImpostate = !('ore_tutoraggio' in updates) && Number(att?.ore_tutoraggio) > 0
+    if (att && !giaImpostate) updates.ore_tutoraggio = Number(updates.ore_totali ?? att.ore_totali)
+  }
+
   const { data, error } = await admin.from('corsi').update(updates).eq('id', id).select().single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 

@@ -5,6 +5,7 @@ import { ProgettoConStats } from '@/lib/types'
 import { StatCard } from '@/components/ui/StatCard'
 import { DualProgressBar } from '@/components/ui/DualProgressBar'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { oreTutoraggioEffettive } from '@/lib/progetti-completati'
 
 const BADGE_PALETTE = [
   { bg: '#dbeafe', text: '#1e40af' },
@@ -93,11 +94,12 @@ export function DashboardClient({
 
   const oreErogate = filteredCorsi.reduce((s, c) => s + (oreCompletatePerCorso[c.id] ?? 0), 0)
 
-  const corsiConTutor = filteredCorsi.filter(c => c.tutor_previsto && c.ore_tutoraggio)
+  const corsiConTutor = filteredCorsi.filter(c => c.tutor_previsto)
   const oreTutorErogate = corsiConTutor.reduce((sum, c) => {
     const oreComp = oreCompletatePerCorso[c.id] ?? 0
-    if (!c.ore_tutoraggio || !c.ore_totali || Number(c.ore_totali) === 0) return sum
-    return sum + Math.round(Number(c.ore_tutoraggio) * (oreComp / Number(c.ore_totali)))
+    const oreTutor = oreTutoraggioEffettive(c.ore_tutoraggio, c.ore_totali)
+    if (!oreTutor || !c.ore_totali || Number(c.ore_totali) === 0) return sum
+    return sum + Math.round(oreTutor * (oreComp / Number(c.ore_totali)))
   }, 0)
 
   const corsiAssegnati = filteredCorsi.filter(c => c.formatore_id !== null)
